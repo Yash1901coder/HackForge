@@ -1,0 +1,29 @@
+﻿# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Build files
+**/bin/
+**/obj/
+**/Debug/
+**/Release/
+
+# Private configuration
+**/appsettings.json
+**/appsettings.Development.json
+**/secrets.json
+**/.env
+**/.env.*
+
+# Logs and temporary files
+*.log
+*.tmp
+*.cache
+
+# Dependencies
+**/node_modules/
+
+# Operating system files
+Thumbs.db
+.DS_Store

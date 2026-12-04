@@ -1,0 +1,6 @@
+@HackForge.API_HostAddress = http://localhost:5037
+
+GET {{HackForge.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
