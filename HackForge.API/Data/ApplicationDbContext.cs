@@ -17,9 +17,10 @@ namespace HackForge.API.Data
         public DbSet<TeamMember> TeamMembers { get; set; }
         public DbSet<UserSkill> UserSkills { get; set; }
         public DbSet<HackathonRegistration> HackathonRegistrations { get; set; }
-
-        // Notification table
         public DbSet<Notification> Notifications { get; set; }
+
+        // Institution table
+        public DbSet<Institution> Institutions { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -56,6 +57,23 @@ namespace HackForge.API.Data
                 .WithMany()
                 .HasForeignKey(n => n.UserId)
                 .OnDelete(DeleteBehavior.NoAction);
+
+            // Configure Institution relationship
+            modelBuilder.Entity<User>()
+                .HasOne(u => u.Institution)
+                .WithMany(i => i.Users)
+                .HasForeignKey(u => u.InstitutionId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            // Institution code must be unique
+            modelBuilder.Entity<Institution>()
+                .HasIndex(i => i.InstitutionCode)
+                .IsUnique();
+
+            // Institution official email must be unique
+            modelBuilder.Entity<Institution>()
+                .HasIndex(i => i.OfficialEmail)
+                .IsUnique();
         }
     }
 }

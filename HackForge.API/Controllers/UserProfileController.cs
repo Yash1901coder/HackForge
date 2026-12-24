@@ -23,7 +23,9 @@ namespace HackForge.API.Controllers
         [HttpGet("{userId}")]
         public async Task<IActionResult> GetUserProfile(int userId)
         {
-            var user = await _context.Users.FindAsync(userId);
+            var user = await _context.Users
+                .Include(u => u.Institution)
+                .FirstOrDefaultAsync(u => u.Id == userId);
 
             if (user == null)
             {
@@ -71,14 +73,30 @@ namespace HackForge.API.Controllers
             return Ok(new
             {
                 message = "User profile retrieved successfully!",
+
                 profile = new
                 {
                     user.Id,
                     user.FullName,
                     user.Email,
                     user.Role,
-                    user.CreatedAt
+                    user.CreatedAt,
+
+                    user.InstitutionId,
+
+                    institutionName = user.Institution != null
+                        ? user.Institution.Name
+                        : null,
+
+                    institutionCity = user.Institution != null
+                        ? user.Institution.City
+                        : null,
+
+                    institutionCountry = user.Institution != null
+                        ? user.Institution.Country
+                        : null
                 },
+
                 skills,
                 teams,
                 registrations
@@ -92,7 +110,9 @@ namespace HackForge.API.Controllers
             int userId,
             [FromBody] UpdateUserProfileRequest request)
         {
-            var user = await _context.Users.FindAsync(userId);
+            var user = await _context.Users
+                .Include(u => u.Institution)
+                .FirstOrDefaultAsync(u => u.Id == userId);
 
             if (user == null)
             {
@@ -123,13 +143,20 @@ namespace HackForge.API.Controllers
             return Ok(new
             {
                 message = "User profile updated successfully!",
+
                 profile = new
                 {
                     user.Id,
                     user.FullName,
                     user.Email,
                     user.Role,
-                    user.CreatedAt
+                    user.CreatedAt,
+
+                    user.InstitutionId,
+
+                    institutionName = user.Institution != null
+                        ? user.Institution.Name
+                        : null
                 }
             });
         }

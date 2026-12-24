@@ -14,5 +14,15 @@ namespace HackForge.API.Models
         public string Role { get; set; } = "Participant";
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        // Email verification status
+        public bool IsEmailVerified { get; set; } = false;
+
+        public bool IsInstitutionVerified { get; set; } = false;
+
+        // Institution relationship
+        public int? InstitutionId { get; set; }
+
+        public Institution? Institution { get; set; }
     }
 }

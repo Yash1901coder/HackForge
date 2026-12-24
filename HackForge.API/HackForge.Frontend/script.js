@@ -1,11 +1,12 @@
+
 // ==========================================
-// HACKFORGE - COMPLETE PREMIUM FRONTEND SCRIPT
-// Login, Registration, Hackathons, Team Matching,
-// Team Management, Leaderboard, Dashboard,
-// Analytics, Notifications and My Profile
+// HACKFORGE - COMPLETE FINAL FRONTEND SCRIPT
+// Public Landing + Secure Login + Full Dashboard
+// Fixed: Duplicate SignalR Code and Event Listeners
 // ==========================================
 
 const API_BASE = "https://localhost:7167/api";
+const HUB_URL = "https://localhost:7167/hubs/chat";
 
 // ==========================================
 // COMMON HELPERS
@@ -24,7 +25,7 @@ function showMessage(id, message, success = true) {
 
     if (element) {
         element.textContent = message;
-        element.style.color = success ? "#36d399" : "#ff6b6b";
+        element.style.color = success ? "#16865b" : "#dc3545";
     }
 }
 
@@ -36,50 +37,6 @@ function escapeHTML(value) {
         '"': "&quot;",
         "'": "&#39;"
     })[char]);
-}
-
-async function apiRequest(url, method = "GET", body = null) {
-    const options = {
-        method,
-        headers: {
-            "Content-Type": "application/json",
-            "Accept": "application/json"
-        }
-    };
-
-    if (body !== null) {
-        options.body = JSON.stringify(body);
-    }
-
-    // Send the signed JWT on protected API requests. Keep login/register public.
-    const isAuthRequest = /\/Auth\/(login|register)(\?|$)/i.test(url);
-    const token = sessionStorage.getItem("hackForgeToken");
-
-    if (token && !isAuthRequest) {
-        options.headers.Authorization = `Bearer ${token}`;
-    }
-
-    const response = await fetch(url, options);
-
-    let data = {};
-
-    try {
-        const responseText = await response.text();
-        data = responseText ? JSON.parse(responseText) : {};
-    } catch {
-        data = {};
-    }
-
-    if (!response.ok) {
-        throw new Error(
-            data.message ||
-            data.title ||
-            data.detail ||
-            `Request failed with status ${response.status}`
-        );
-    }
-
-    return data;
 }
 
 function getArray(data, possibleKeys = []) {
@@ -111,8 +68,203 @@ function getNumber(data, ...keys) {
     return Number.isFinite(number) ? number : 0;
 }
 
+function normalizeSkills(skills) {
+    if (!skills) return [];
+
+    if (Array.isArray(skills)) {
+        return skills.map(skill => {
+            if (typeof skill === "string") return skill;
+
+            return getValue(
+                skill,
+                "skillName",
+                "SkillName",
+                "name",
+                "Name"
+            ) || "";
+        }).filter(Boolean);
+    }
+
+    if (typeof skills === "string") {
+        return skills.split(",").map(x => x.trim()).filter(Boolean);
+    }
+
+    return [];
+}
+
+function getInitials(name) {
+    return String(name || "P")
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map(part => part.charAt(0).toUpperCase())
+        .join("");
+}
+
 // ==========================================
-// PREMIUM BADGE HELPERS
+// CHAT STATE
+// ==========================================
+
+let chatConnection = null;
+let selectedChatTeamId = null;
+let sendingChatMessage = false;
+
+// ==========================================
+// AUTHENTICATION AND API REQUESTS
+// ==========================================
+
+async function apiRequest(url, method = "GET", body = null) {
+    const options = {
+        method,
+        headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json"
+        }
+    };
+
+    const isAuthRequest =
+        /\/Auth\/(login|register)(\?|$)/i.test(url);
+
+    const token = sessionStorage.getItem("hackForgeToken");
+
+    if (token && !isAuthRequest) {
+        options.headers.Authorization = `Bearer ${token}`;
+    }
+
+    if (body !== null) {
+        options.body = JSON.stringify(body);
+    }
+
+    const response = await fetch(url, options);
+
+    let data = {};
+
+    try {
+        const responseText = await response.text();
+        data = responseText ? JSON.parse(responseText) : {};
+    } catch {
+        data = {};
+    }
+
+    if (response.status === 401 && !isAuthRequest) {
+        sessionStorage.removeItem("hackForgeToken");
+
+        localStorage.removeItem("hackForgeUserId");
+        localStorage.removeItem("hackForgeUserName");
+        localStorage.removeItem("hackForgeUserEmail");
+        localStorage.removeItem("hackForgeUserRole");
+
+        if (chatConnection) {
+            try {
+                await chatConnection.stop();
+            } catch { }
+
+            chatConnection = null;
+        }
+
+        selectedChatTeamId = null;
+        setChatConnectionState(false);
+
+        showPublicSite();
+
+        throw new Error(
+            "Your session has expired. Please login again."
+        );
+    }
+
+    if (!response.ok) {
+        throw new Error(
+            data.message ||
+            data.title ||
+            data.detail ||
+            `Request failed with status ${response.status}`
+        );
+    }
+
+    return data;
+}
+
+// ==========================================
+// PUBLIC SITE / PRIVATE APP
+// ==========================================
+
+function showPublicSite() {
+    const publicSite = getElement("public-site");
+    const appShell = getElement("app-shell");
+
+    if (publicSite) publicSite.hidden = false;
+    if (appShell) appShell.hidden = true;
+
+    updateAdminNavigation();
+}
+
+function showPrivateApp() {
+    const publicSite = getElement("public-site");
+    const appShell = getElement("app-shell");
+
+    if (publicSite) publicSite.hidden = true;
+    if (appShell) appShell.hidden = false;
+
+    updateAdminNavigation();
+
+    const defaultSection = isInstitutionAdminUser()
+        ? "institution-dashboard"
+        : "dashboard";
+
+    const defaultButton = document.querySelector(
+        `[data-section="${defaultSection}"]`
+    );
+
+    if (defaultButton) {
+        defaultButton.click();
+    }
+}
+
+function logoutUser() {
+    if (chatConnection) {
+        chatConnection.stop().catch(() => { });
+        chatConnection = null;
+    }
+
+    selectedChatTeamId = null;
+    sendingChatMessage = false;
+
+    setChatConnectionState(false);
+
+    sessionStorage.removeItem("hackForgeToken");
+
+    localStorage.removeItem("hackForgeUserId");
+    localStorage.removeItem("hackForgeUserName");
+    localStorage.removeItem("hackForgeUserEmail");
+    localStorage.removeItem("hackForgeUserRole");
+
+    showPublicSite();
+
+    showMessage(
+        "login-message",
+        "You have been logged out successfully!"
+    );
+}
+
+function isLoggedIn() {
+    return Boolean(
+        getUserId() &&
+        sessionStorage.getItem("hackForgeToken")
+    );
+}
+
+function requireLogin() {
+    if (!isLoggedIn()) {
+        alert("Please login to access this feature.");
+        showPublicSite();
+        return false;
+    }
+
+    return true;
+}
+
+// ==========================================
+// BADGES
 // ==========================================
 
 function getStatusBadge(status) {
@@ -136,11 +288,7 @@ function getStatusBadge(status) {
         "badge-default"
     ];
 
-    return `
-        <span class="hf-badge ${badge[1]}">
-            ${escapeHTML(badge[0])}
-        </span>
-    `;
+    return `<span class="hf-badge ${badge[1]}">${escapeHTML(badge[0])}</span>`;
 }
 
 function getSkillBadge(level) {
@@ -152,11 +300,7 @@ function getSkillBadge(level) {
         beginner: "skill-beginner"
     };
 
-    return `
-        <span class="hf-badge ${classes[value] || "badge-default"}">
-            ${escapeHTML(level || "Beginner")}
-        </span>
-    `;
+    return `<span class="hf-badge ${classes[value] || "badge-default"}">${escapeHTML(level || "Beginner")}</span>`;
 }
 
 function getMatchBadge(score) {
@@ -179,38 +323,7 @@ function getMatchBadge(score) {
         className = "match-good";
     }
 
-    return `
-        <span class="hf-badge ${className}">
-            ${label} · ${percentage}%
-        </span>
-    `;
-}
-
-function normalizeSkills(skills) {
-    if (!skills) return [];
-
-    if (Array.isArray(skills)) {
-        return skills.map(skill => {
-            if (typeof skill === "string") return skill;
-
-            return getValue(
-                skill,
-                "skillName",
-                "SkillName",
-                "name",
-                "Name"
-            ) || "";
-        }).filter(Boolean);
-    }
-
-    if (typeof skills === "string") {
-        return skills
-            .split(",")
-            .map(skill => skill.trim())
-            .filter(Boolean);
-    }
-
-    return [];
+    return `<span class="hf-badge ${className}">${label} · ${percentage}%</span>`;
 }
 
 function renderSkillChips(skills) {
@@ -220,11 +333,9 @@ function renderSkillChips(skills) {
         return `<span class="skill-empty">No skills added</span>`;
     }
 
-    return list.map(skill => `
-        <span class="hf-skill-chip">
-            ${escapeHTML(skill)}
-        </span>
-    `).join("");
+    return list.map(skill =>
+        `<span class="hf-skill-chip">${escapeHTML(skill)}</span>`
+    ).join("");
 }
 
 function getLeaderboardRankBadge(index) {
@@ -242,24 +353,70 @@ function getLeaderboardRankBadge(index) {
         return `<span class="leaderboard-rank-badge rank-bronze">🥉 #3</span>`;
     }
 
-    return `
-        <span class="leaderboard-rank-badge">
-            #${rank}
-        </span>
-    `;
+    return `<span class="leaderboard-rank-badge">#${rank}</span>`;
 }
 
-function getInitials(name) {
-    return String(name || "P")
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map(part => part.charAt(0).toUpperCase())
-        .join("");
+// ==========================================
+// REGISTER
+// ==========================================
+
+// ==========================================
+// LOAD APPROVED COLLEGES / UNIVERSITIES
+// ==========================================
+
+async function loadApprovedInstitutions() {
+    const select = getElement("register-institution");
+
+    if (!select) return;
+
+    try {
+        const response = await fetch(
+            `${API_BASE}/Institution/approved`
+        );
+
+        if (!response.ok) {
+            throw new Error("Unable to load institutions.");
+        }
+
+        const result = await response.json();
+
+        const institutions = getArray(result, [
+            "institutions",
+            "Institutions",
+            "data",
+            "items"
+        ]);
+
+        select.innerHTML =
+            '<option value="">Register without institution</option>';
+
+        institutions.forEach(institution => {
+            const id = getValue(institution, "id", "Id");
+            const name = getValue(institution, "name", "Name");
+
+            if (id == null || !name) return;
+
+            const option = document.createElement("option");
+
+            option.value = id;
+            option.textContent = name;
+
+            select.appendChild(option);
+        });
+
+        if (!institutions.length) {
+            select.innerHTML =
+                '<option value="">No approved institutions available</option>';
+        }
+
+    } catch (error) {
+        console.error("Institution loading error:", error);
+
+        select.innerHTML =
+            '<option value="">Register without institution</option>';
+    }
 }
-// ==========================================
-// AUTHENTICATION - REGISTER
-// ==========================================
+
 
 async function registerUser(event) {
     event.preventDefault();
@@ -268,10 +425,17 @@ async function registerUser(event) {
     const email = getElement("register-email")?.value.trim();
     const password = getElement("register-password")?.value;
 
+    const institutionValue =
+        getElement("register-institution")?.value || "";
+
+    const institutionId = institutionValue
+        ? Number(institutionValue)
+        : null;
+
     if (!fullName || !email || !password) {
         showMessage(
             "register-message",
-            "Please fill in all fields.",
+            "Please fill in all required fields.",
             false
         );
         return;
@@ -284,7 +448,8 @@ async function registerUser(event) {
             {
                 fullName,
                 email,
-                password
+                password,
+                institutionId
             }
         );
 
@@ -295,15 +460,16 @@ async function registerUser(event) {
 
         getElement("register-form")?.reset();
 
-        await loadDashboard();
-
     } catch (error) {
-        showMessage("register-message", error.message, false);
+        showMessage(
+            "register-message",
+            error.message,
+            false
+        );
     }
 }
-
 // ==========================================
-// AUTHENTICATION - LOGIN
+// LOGIN
 // ==========================================
 
 async function loginUser(event) {
@@ -325,50 +491,54 @@ async function loginUser(event) {
         const result = await apiRequest(
             `${API_BASE}/Auth/login`,
             "POST",
-            {
-                email,
-                password
-            }
+            { email, password }
         );
 
-        if (result.userId == null) {
+        if (result.userId == null || !result.token) {
             throw new Error(
-                "Login response did not contain a user ID."
+                "Login response is missing user ID or JWT token."
             );
         }
 
-        if (!result.token) {
-            throw new Error(
-                "Login succeeded but the API did not return a JWT token. Check AuthController token generation."
-            );
-        }
-
-        // Store the token for this browser session.
         sessionStorage.setItem("hackForgeToken", result.token);
 
         localStorage.setItem("hackForgeUserId", result.userId);
-        localStorage.setItem("hackForgeUserName", result.fullName || "");
-        localStorage.setItem("hackForgeUserEmail", result.email || email);
-        localStorage.setItem("hackForgeUserRole", result.role || "Participant");
+        localStorage.setItem(
+            "hackForgeUserName",
+            result.fullName || ""
+        );
+        localStorage.setItem(
+            "hackForgeUserEmail",
+            result.email || email
+        );
+        localStorage.setItem(
+            "hackForgeUserRole",
+            result.role || "Participant"
+        );
 
-        updateAdminNavigation();
+        showPrivateApp();
 
         showMessage(
             "login-message",
             result.message || "Login successful!"
         );
 
-        await Promise.all([
-            loadUserProfile(),
-            loadNotifications(),
+        await Promise.allSettled([
             loadDashboard(),
             loadHackathons(),
             loadTeams(),
-            loadLeaderboard()
+            loadLeaderboard(),
+            loadUserProfile(),
+            loadNotifications(),
+            loadChatTeams()
         ]);
 
         if (isAdminUser()) {
             await loadAdminPanel();
+        }
+
+        if (isInstitutionAdminUser()) {
+            await loadInstitutionDashboard();
         }
 
     } catch (error) {
@@ -392,8 +562,9 @@ function getHackathonArray(result) {
 }
 
 async function loadHackathons() {
-    const container = getElement("hackathon-container");
+    if (!requireLogin()) return;
 
+    const container = getElement("hackathon-container");
     if (!container) return;
 
     container.innerHTML = "<p>Loading hackathons...</p>";
@@ -404,6 +575,28 @@ async function loadHackathons() {
         );
 
         const hackathons = getHackathonArray(result);
+        let registeredIds = [];
+
+        try {
+            const registrationResult = await apiRequest(
+                `${API_BASE}/HackathonRegistration/user/${getUserId()}`
+            );
+
+            const registrations = getArray(
+                registrationResult,
+                ["registrations", "Registrations", "data"]
+            );
+
+            registeredIds = registrations.map(item =>
+                Number(getValue(item, "hackathonId", "HackathonId"))
+            );
+
+        } catch (error) {
+            console.warn(
+                "Registration status unavailable:",
+                error.message
+            );
+        }
 
         if (!hackathons.length) {
             container.innerHTML = `
@@ -415,32 +608,6 @@ async function loadHackathons() {
 
             await loadHackathonOptions(hackathons);
             return;
-        }
-
-        let registeredIds = [];
-        const userId = getUserId();
-
-        if (userId) {
-            try {
-                const registrationResult = await apiRequest(
-                    `${API_BASE}/HackathonRegistration/user/${userId}`
-                );
-
-                const registrations = getArray(
-                    registrationResult,
-                    ["registrations", "Registrations", "data"]
-                );
-
-                registeredIds = registrations.map(item =>
-                    Number(getValue(item, "hackathonId", "HackathonId"))
-                );
-
-            } catch (error) {
-                console.warn(
-                    "Could not load registration status:",
-                    error.message
-                );
-            }
         }
 
         container.innerHTML = hackathons.map(hackathon => {
@@ -475,7 +642,6 @@ async function loadHackathons() {
 
             return `
                 <div class="hackathon-card premium-hackathon-card">
-
                     <div class="card-badge-row">
                         ${getStatusBadge(status)}
                         ${getStatusBadge(mode)}
@@ -483,42 +649,38 @@ async function loadHackathons() {
 
                     <h3>${escapeHTML(title)}</h3>
 
-                    <p>
-                        ${escapeHTML(
-                getValue(hackathon, "description", "Description") || ""
-            )}
-                    </p>
+                    <p>${escapeHTML(
+                getValue(
+                    hackathon,
+                    "description",
+                    "Description"
+                ) || ""
+            )}</p>
 
                     <div class="hackathon-details">
+                        <p><strong>Theme:</strong> ${escapeHTML(
+                getValue(
+                    hackathon,
+                    "theme",
+                    "Theme"
+                ) || "Not specified"
+            )}</p>
 
-                        <p>
-                            <strong>Theme:</strong>
-                            ${escapeHTML(
-                getValue(hackathon, "theme", "Theme") ||
-                "Not specified"
-            )}
-                        </p>
+                        <p><strong>Location:</strong> ${escapeHTML(
+                getValue(
+                    hackathon,
+                    "location",
+                    "Location"
+                ) || "Not specified"
+            )}</p>
 
-                        <p>
-                            <strong>Location:</strong>
-                            ${escapeHTML(
-                getValue(hackathon, "location", "Location") ||
-                "Not specified"
-            )}
-                        </p>
-
-                        <p>
-                            <strong>Mode:</strong>
-                            ${escapeHTML(mode)}
-                        </p>
-
+                        <p><strong>Mode:</strong> ${escapeHTML(mode)}</p>
                     </div>
 
                     <div class="hackathon-card-footer">
                         ${registered
                     ? getStatusBadge("Registered")
-                    : getStatusBadge(status)
-                }
+                    : getStatusBadge(status)}
 
                         <button
                             type="button"
@@ -526,10 +688,11 @@ async function loadHackathons() {
                             data-hackathon-id="${escapeHTML(id)}"
                             ${registered ? "disabled" : ""}
                         >
-                            ${registered ? "Already Registered" : "Register Now"}
+                            ${registered
+                    ? "Already Registered"
+                    : "Register Now"}
                         </button>
                     </div>
-
                 </div>
             `;
         }).join("");
@@ -543,10 +706,7 @@ async function loadHackathons() {
 
     } catch (error) {
         container.innerHTML = `
-            <p>
-                Unable to load hackathons:
-                ${escapeHTML(error.message)}
-            </p>
+            <p>Unable to load hackathons: ${escapeHTML(error.message)}</p>
         `;
 
         showMessage("hackathon-status", error.message, false);
@@ -555,7 +715,6 @@ async function loadHackathons() {
 
 async function loadHackathonOptions(existingHackathons = null) {
     const select = getElement("team-hackathon");
-
     if (!select) return;
 
     try {
@@ -569,9 +728,8 @@ async function loadHackathonOptions(existingHackathons = null) {
             hackathons = getHackathonArray(result);
         }
 
-        select.innerHTML = `
-            <option value="">Select a Hackathon</option>
-        `;
+        select.innerHTML =
+            `<option value="">Select a Hackathon</option>`;
 
         hackathons.forEach(hackathon => {
             const id = getValue(
@@ -598,9 +756,8 @@ async function loadHackathonOptions(existingHackathons = null) {
         });
 
     } catch (error) {
-        select.innerHTML = `
-            <option value="">Unable to load hackathons</option>
-        `;
+        select.innerHTML =
+            `<option value="">Unable to load hackathons</option>`;
 
         console.error("Hackathon options error:", error);
     }
@@ -611,13 +768,9 @@ async function loadHackathonOptions(existingHackathons = null) {
 // ==========================================
 
 async function registerForHackathon(hackathonId) {
-    const userId = getUserId();
+    if (!requireLogin()) return;
 
-    if (!userId) {
-        alert("Please login before registering for a hackathon.");
-        location.hash = "login";
-        return;
-    }
+    const userId = getUserId();
 
     if (!hackathonId) {
         alert("Invalid hackathon.");
@@ -634,12 +787,9 @@ async function registerForHackathon(hackathonId) {
             }
         );
 
-        alert(
-            result.message ||
-            "Successfully registered for the hackathon!"
-        );
+        alert(result.message || "Successfully registered!");
 
-        await Promise.all([
+        await Promise.allSettled([
             loadHackathons(),
             loadUserProfile(),
             loadDashboard()
@@ -655,16 +805,15 @@ async function registerForHackathon(hackathonId) {
 // ==========================================
 
 async function loadTeams() {
-    const container = getElement("available-teams");
+    if (!requireLogin()) return;
 
+    const container = getElement("available-teams");
     if (!container) return;
 
     container.innerHTML = "<p>Loading teams...</p>";
 
     try {
-        const result = await apiRequest(
-            `${API_BASE}/Team`
-        );
+        const result = await apiRequest(`${API_BASE}/Team`);
 
         const teams = getArray(result, [
             "teams",
@@ -687,7 +836,13 @@ async function loadTeams() {
 
         container.innerHTML = teams.map(team => {
             const id = getValue(team, "id", "Id");
-            const name = getValue(team, "teamName", "TeamName") || "Team";
+
+            const name = getValue(
+                team,
+                "teamName",
+                "TeamName"
+            ) || "Team";
+
             const description = getValue(
                 team,
                 "description",
@@ -708,28 +863,14 @@ async function loadTeams() {
 
             return `
                 <div class="feature-card team-card">
-
                     <h3>🚀 ${escapeHTML(name)}</h3>
-
                     <p>${escapeHTML(description)}</p>
 
-                    <p>
-                        <strong>Team ID:</strong>
-                        ${escapeHTML(id)}
-                    </p>
-
-                    <p>
-                        <strong>Hackathon ID:</strong>
-                        ${escapeHTML(hackathonId)}
-                    </p>
-
-                    <p>
-                        <strong>Leader ID:</strong>
-                        ${escapeHTML(leaderId)}
-                    </p>
+                    <p><strong>Team ID:</strong> ${escapeHTML(id)}</p>
+                    <p><strong>Hackathon ID:</strong> ${escapeHTML(hackathonId)}</p>
+                    <p><strong>Leader ID:</strong> ${escapeHTML(leaderId)}</p>
 
                     <div class="team-card-actions">
-
                         <button
                             type="button"
                             class="join-team-btn btn btn-primary"
@@ -745,9 +886,7 @@ async function loadTeams() {
                         >
                             View Members
                         </button>
-
                     </div>
-
                 </div>
             `;
         }).join("");
@@ -766,23 +905,12 @@ async function loadTeams() {
     }
 }
 
-// ==========================================
-// CREATE TEAM
-// ==========================================
-
 async function createTeam(event) {
     event.preventDefault();
 
-    const userId = getUserId();
+    if (!requireLogin()) return;
 
-    if (!userId) {
-        showMessage(
-            "create-team-status",
-            "Please login before creating a team.",
-            false
-        );
-        return;
-    }
+    const userId = getUserId();
 
     const teamName = getElement("team-name")?.value.trim();
     const description = getElement("team-description")?.value.trim();
@@ -816,29 +944,26 @@ async function createTeam(event) {
 
         getElement("create-team-form")?.reset();
 
-        await Promise.all([
+        await Promise.allSettled([
             loadTeams(),
             loadLeaderboard(),
-            loadDashboard()
+            loadDashboard(),
+            loadChatTeams()
         ]);
 
     } catch (error) {
-        showMessage("create-team-status", error.message, false);
+        showMessage(
+            "create-team-status",
+            error.message,
+            false
+        );
     }
 }
 
-// ==========================================
-// JOIN TEAM
-// ==========================================
-
 async function joinTeam(teamId) {
-    const userId = getUserId();
+    if (!requireLogin()) return;
 
-    if (!userId) {
-        alert("Please login before joining a team.");
-        location.hash = "login";
-        return;
-    }
+    const userId = getUserId();
 
     try {
         const result = await apiRequest(
@@ -855,11 +980,12 @@ async function joinTeam(teamId) {
             "You have successfully joined the team!"
         );
 
-        await Promise.all([
+        await Promise.allSettled([
             loadTeams(),
             loadLeaderboard(),
             loadUserProfile(),
-            loadDashboard()
+            loadDashboard(),
+            loadChatTeams()
         ]);
 
     } catch (error) {
@@ -867,13 +993,10 @@ async function joinTeam(teamId) {
     }
 }
 
-// ==========================================
-// VIEW TEAM MEMBERS
-// ==========================================
-
 async function loadTeamMembers(teamId) {
-    const container = getElement("team-members-container");
+    if (!requireLogin()) return;
 
+    const container = getElement("team-members-container");
     if (!container) return;
 
     container.innerHTML = "<p>Loading team members...</p>";
@@ -902,11 +1025,9 @@ async function loadTeamMembers(teamId) {
 
         container.innerHTML = `
             <div class="feature-card">
-
                 <h3>👥 Team Members</h3>
 
                 <div class="team-member-list">
-
                     ${members.map(member => {
             const name = getValue(
                 member,
@@ -924,7 +1045,6 @@ async function loadTeamMembers(teamId) {
 
             return `
                             <div class="team-member-item">
-
                                 <span class="member-avatar">
                                     ${escapeHTML(getInitials(name))}
                                 </span>
@@ -933,13 +1053,10 @@ async function loadTeamMembers(teamId) {
                                     <strong>${escapeHTML(name)}</strong>
                                     <p>User ID: ${escapeHTML(memberId)}</p>
                                 </div>
-
                             </div>
                         `;
         }).join("")}
-
                 </div>
-
             </div>
         `;
 
@@ -949,25 +1066,18 @@ async function loadTeamMembers(teamId) {
         `;
     }
 }
+
 // ==========================================
-// TEAM MATCHING / RECOMMENDATIONS
+// TEAM MATCHING
 // ==========================================
 
 async function loadTeamRecommendations() {
-    const container = getElement("team-recommendations");
+    if (!requireLogin()) return;
 
+    const container = getElement("team-recommendations");
     if (!container) return;
 
     const userId = getUserId();
-
-    if (!userId) {
-        container.innerHTML = `
-            <div class="feature-card">
-                <p>Please login to find recommended teammates.</p>
-            </div>
-        `;
-        return;
-    }
 
     container.innerHTML = "<p>Finding your teammates...</p>";
 
@@ -1005,11 +1115,7 @@ async function loadTeamRecommendations() {
                 "Name"
             ) || "Participant";
 
-            const email = getValue(
-                person,
-                "email",
-                "Email"
-            ) || "";
+            const email = getValue(person, "email", "Email") || "";
 
             const score = getNumber(
                 person,
@@ -1032,11 +1138,7 @@ async function loadTeamRecommendations() {
             );
 
             const sharedSkills = normalizeSkills(
-                getValue(
-                    person,
-                    "sharedSkills",
-                    "SharedSkills"
-                )
+                getValue(person, "sharedSkills", "SharedSkills")
             );
 
             const personId = getValue(
@@ -1049,13 +1151,11 @@ async function loadTeamRecommendations() {
 
             return `
                 <div class="feature-card recommendation-card">
-
                     <div class="recommendation-avatar">
                         ${escapeHTML(getInitials(name))}
                     </div>
 
                     <h3>${escapeHTML(name)}</h3>
-
                     <p>${escapeHTML(email)}</p>
 
                     <div class="recommendation-score">
@@ -1063,26 +1163,19 @@ async function loadTeamRecommendations() {
                     </div>
 
                     <div class="recommendation-skills">
-
                         <h4>Complementary Skills</h4>
-
                         ${renderSkillChips(skills)}
-
                     </div>
 
                     <div class="recommendation-skills">
-
                         <h4>Shared Skills</h4>
-
                         ${renderSkillChips(sharedSkills)}
-
                     </div>
 
                     <p>
                         <strong>Participant ID:</strong>
                         ${escapeHTML(personId)}
                     </p>
-
                 </div>
             `;
         }).join("");
@@ -1096,26 +1189,21 @@ async function loadTeamRecommendations() {
     }
 }
 
-
 // ==========================================
 // LEADERBOARD
 // ==========================================
 
 async function loadLeaderboard() {
-    const container = getElement("leaderboard-container");
+    if (!requireLogin()) return;
 
+    const container = getElement("leaderboard-container");
     if (!container) return;
 
-    container.innerHTML = `
-        <tr>
-            <td colspan="5">Loading leaderboard...</td>
-        </tr>
-    `;
+    container.innerHTML =
+        `<tr><td colspan="5">Loading leaderboard...</td></tr>`;
 
     try {
-        const result = await apiRequest(
-            `${API_BASE}/Team`
-        );
+        const result = await apiRequest(`${API_BASE}/Team`);
 
         const teams = getArray(result, [
             "teams",
@@ -1124,18 +1212,14 @@ async function loadLeaderboard() {
         ]);
 
         if (!teams.length) {
-            container.innerHTML = `
-                <tr>
-                    <td colspan="5">No teams available.</td>
-                </tr>
-            `;
+            container.innerHTML =
+                `<tr><td colspan="5">No teams available.</td></tr>`;
             return;
         }
 
         const teamStats = await Promise.all(
             teams.map(async team => {
                 const teamId = getValue(team, "id", "Id");
-
                 let memberCount = 0;
 
                 try {
@@ -1155,15 +1239,12 @@ async function loadLeaderboard() {
 
                 } catch (error) {
                     console.warn(
-                        `Could not count members for team ${teamId}:`,
+                        "Member count unavailable:",
                         error.message
                     );
                 }
 
-                return {
-                    team,
-                    memberCount
-                };
+                return { team, memberCount };
             })
         );
 
@@ -1176,16 +1257,12 @@ async function loadLeaderboard() {
 
             return `
                 <tr>
-
-                    <td>
-                        ${getLeaderboardRankBadge(index)}
-                    </td>
+                    <td>${getLeaderboardRankBadge(index)}</td>
 
                     <td>
                         <strong>
                             ${escapeHTML(
-                getValue(team, "teamName", "TeamName") ||
-                "Team"
+                getValue(team, "teamName", "TeamName") || "Team"
             )}
                         </strong>
                     </td>
@@ -1202,10 +1279,7 @@ async function loadLeaderboard() {
             )}
                     </td>
 
-                    <td>
-                        <strong>${item.memberCount}</strong>
-                    </td>
-
+                    <td><strong>${item.memberCount}</strong></td>
                 </tr>
             `;
         }).join("");
@@ -1218,100 +1292,96 @@ async function loadLeaderboard() {
     } catch (error) {
         container.innerHTML = `
             <tr>
-                <td colspan="5">
-                    ${escapeHTML(error.message)}
-                </td>
+                <td colspan="5">${escapeHTML(error.message)}</td>
             </tr>
         `;
 
-        showMessage("leaderboard-status", error.message, false);
+        showMessage(
+            "leaderboard-status",
+            error.message,
+            false
+        );
     }
 }
 
-
 // ==========================================
-// DASHBOARD STATISTICS
+// DASHBOARD
 // ==========================================
 
 async function loadDashboard() {
+    if (!requireLogin()) return;
+
     try {
         const result = await apiRequest(
             `${API_BASE}/Dashboard/summary`
         );
 
-        const statistics = result.statistics || result.data || result;
+        const statistics =
+            result?.statistics ||
+            result?.Statistics ||
+            result?.data?.statistics ||
+            result?.data?.Statistics ||
+            result?.data ||
+            result;
 
-        const totalUsers = getNumber(
-            statistics,
-            "totalUsers",
-            "TotalUsers"
-        );
+        const dashboardValues = {
+            totalUsers: Number(
+                statistics?.totalUsers ??
+                statistics?.TotalUsers ??
+                0
+            ),
 
-        const totalHackathons = getNumber(
-            statistics,
-            "totalHackathons",
-            "TotalHackathons"
-        );
+            totalHackathons: Number(
+                statistics?.totalHackathons ??
+                statistics?.TotalHackathons ??
+                0
+            ),
 
-        const totalTeams = getNumber(
-            statistics,
-            "totalTeams",
-            "TotalTeams"
-        );
+            totalTeams: Number(
+                statistics?.totalTeams ??
+                statistics?.TotalTeams ??
+                0
+            ),
 
-        const totalParticipants = getNumber(
-            statistics,
-            "totalParticipants",
-            "TotalParticipants"
-        );
+            totalParticipants: Number(
+                statistics?.totalParticipants ??
+                statistics?.TotalParticipants ??
+                0
+            ),
 
-        const totalRegistrations = getNumber(
-            statistics,
-            "totalRegistrations",
-            "TotalRegistrations"
-        );
+            totalRegistrations: Number(
+                statistics?.totalRegistrations ??
+                statistics?.TotalRegistrations ??
+                0
+            )
+        };
 
-        if (getElement("totalUsers")) {
-            getElement("totalUsers").textContent = totalUsers;
-        }
+        Object.entries(dashboardValues).forEach(([id, value]) => {
+            const element = getElement(id);
 
-        if (getElement("totalHackathons")) {
-            getElement("totalHackathons").textContent =
-                totalHackathons;
-        }
-
-        if (getElement("totalTeams")) {
-            getElement("totalTeams").textContent = totalTeams;
-        }
-
-        if (getElement("totalParticipants")) {
-            getElement("totalParticipants").textContent =
-                totalParticipants;
-        }
-
-        if (getElement("totalRegistrations")) {
-            getElement("totalRegistrations").textContent =
-                totalRegistrations;
-        }
-
-        updateAnalytics({
-            totalUsers,
-            totalHackathons,
-            totalTeams,
-            totalParticipants,
-            totalRegistrations
+            if (element) {
+                element.textContent = value;
+            }
         });
+
+        updateAnalytics(dashboardValues);
 
         showMessage(
             "dashboard-status",
-            result.message || "Dashboard statistics retrieved successfully!"
+            result?.message ||
+            "Dashboard statistics retrieved successfully!"
         );
 
     } catch (error) {
-        showMessage("dashboard-status", error.message, false);
+        console.error("Dashboard loading failed:", error);
+
+        showMessage(
+            "dashboard-status",
+            error.message,
+            false
+        );
     }
 }
-
 
 // ==========================================
 // ANALYTICS
@@ -1388,101 +1458,168 @@ function updateAnalytics(stats) {
     if (insights) {
         insights.innerHTML = `
             <div class="insight-item">
-                <strong>Platform Users:</strong>
-                ${totalUsers}
+                <strong>Platform Users:</strong> ${totalUsers}
             </div>
 
             <div class="insight-item">
-                <strong>Available Hackathons:</strong>
-                ${totalHackathons}
+                <strong>Available Hackathons:</strong> ${totalHackathons}
             </div>
 
             <div class="insight-item">
-                <strong>Created Teams:</strong>
-                ${totalTeams}
+                <strong>Created Teams:</strong> ${totalTeams}
             </div>
 
             <div class="insight-item">
-                <strong>Total Participants:</strong>
-                ${totalParticipants}
+                <strong>Total Participants:</strong> ${totalParticipants}
             </div>
 
             <div class="insight-item">
-                <strong>Hackathon Registrations:</strong>
-                ${totalRegistrations}
+                <strong>Hackathon Registrations:</strong> ${totalRegistrations}
             </div>
         `;
     }
 }
 
-
 // ==========================================
 // PROFILE
 // ==========================================
 
-async function loadUserProfile() {
-    const userId = getUserId();
 
-    if (!userId) return;
+async function loadUserProfile() {
+    if (!requireLogin()) return;
+
+    const userId = getUserId();
 
     try {
         const result = await apiRequest(
             `${API_BASE}/UserProfile/${userId}`
         );
 
-        const profile = result.profile || result.data || result;
+        const profile =
+            result.profile ||
+            result.Profile ||
+            result.data ||
+            result;
 
-        if (getElement("profile-name")) {
-            getElement("profile-name").value =
+        // Full Name
+        const nameElement = getElement("profile-name");
+
+        if (nameElement) {
+            nameElement.value =
                 getValue(profile, "fullName", "FullName") || "";
         }
 
-        if (getElement("profile-email")) {
-            getElement("profile-email").value =
+        // Email
+        const emailElement = getElement("profile-email");
+
+        if (emailElement) {
+            emailElement.value =
                 getValue(profile, "email", "Email") || "";
         }
 
-        if (getElement("profile-role")) {
-            getElement("profile-role").value =
+        // Account Role
+        const roleElement = getElement("profile-role");
+
+        if (roleElement) {
+            roleElement.value =
                 getValue(profile, "role", "Role") || "Participant";
         }
 
+        // Institution details
+        const institutionName =
+            getValue(profile, "institutionName", "InstitutionName");
+
+        const institutionCity =
+            getValue(profile, "institutionCity", "InstitutionCity");
+
+        const institutionCountry =
+            getValue(profile, "institutionCountry", "InstitutionCountry");
+
+        const institutionId =
+            getValue(profile, "institutionId", "InstitutionId");
+
+        // Create institution section if it doesn't already exist
+        let institutionContainer =
+            getElement("profile-institution");
+
+        if (!institutionContainer && roleElement) {
+            institutionContainer = document.createElement("div");
+            institutionContainer.id = "profile-institution";
+            institutionContainer.className = "profile-institution";
+
+            const roleGroup =
+                roleElement.closest(".form-group") ||
+                roleElement.parentElement;
+
+            roleGroup.insertAdjacentElement(
+                "afterend",
+                institutionContainer
+            );
+        }
+
+        if (institutionContainer) {
+            institutionContainer.innerHTML = institutionId
+                ? `
+                    <h3>College / University</h3>
+
+                    <p>
+                        <strong>Institution:</strong>
+                        ${escapeHTML(institutionName || "Not available")}
+                    </p>
+
+                    <p>
+                        <strong>Institution ID:</strong>
+                        ${escapeHTML(String(institutionId))}
+                    </p>
+
+                    <p>
+                        <strong>City:</strong>
+                        ${escapeHTML(institutionCity || "Not available")}
+                    </p>
+
+                    <p>
+                        <strong>Country:</strong>
+                        ${escapeHTML(institutionCountry || "Not available")}
+                    </p>
+                `
+                : `
+                    <h3>College / University</h3>
+                    <p>No institution linked to your account.</p>
+                `;
+        }
+
+        // Skills - backend returns these outside profile
         const skillsContainer = getElement("profile-skills");
 
         if (skillsContainer) {
             const skills = getArray(
-                getValue(profile, "skills", "Skills"),
+                getValue(result, "skills", "Skills"),
                 ["data", "items"]
             );
 
-            if (skills.length) {
-                skillsContainer.innerHTML = skills.map(skill => `
+            skillsContainer.innerHTML = skills.length
+                ? skills.map(skill => `
                     <div class="profile-skill-item">
-
                         <strong>
                             ${escapeHTML(
-                    getValue(skill, "skillName", "SkillName") ||
-                    "Skill"
+                    getValue(skill, "skillName", "SkillName") || "Skill"
                 )}
                         </strong>
 
                         ${getSkillBadge(
                     getValue(skill, "skillLevel", "SkillLevel")
                 )}
-
                     </div>
-                `).join("");
-            } else {
-                skillsContainer.innerHTML =
-                    "<p>No skills added yet.</p>";
-            }
+                `).join("")
+                : "<p>No skills added yet.</p>";
         }
 
+        // Teams
         const teamsContainer = getElement("profile-teams");
 
         if (teamsContainer) {
             const teams = getArray(
-                getValue(profile, "teams", "Teams"),
+                getValue(result, "teams", "Teams"),
                 ["data", "items"]
             );
 
@@ -1491,8 +1628,7 @@ async function loadUserProfile() {
                     <div class="profile-team-item">
                         <strong>
                             ${escapeHTML(
-                    getValue(team, "teamName", "TeamName") ||
-                    "Team"
+                    getValue(team, "teamName", "TeamName") || "Team"
                 )}
                         </strong>
                     </div>
@@ -1500,16 +1636,13 @@ async function loadUserProfile() {
                 : "<p>You have not joined any teams yet.</p>";
         }
 
+        // Hackathon Registrations
         const registrationsContainer =
             getElement("profile-registrations");
 
         if (registrationsContainer) {
             const registrations = getArray(
-                getValue(
-                    profile,
-                    "registrations",
-                    "Registrations"
-                ),
+                getValue(result, "registrations", "Registrations"),
                 ["data", "items"]
             );
 
@@ -1527,6 +1660,7 @@ async function loadUserProfile() {
                     ) || "Hackathon"
                 )}
                         </strong>
+
                         ${getStatusBadge(
                     getValue(
                         registration,
@@ -1545,28 +1679,21 @@ async function loadUserProfile() {
         );
 
     } catch (error) {
-        showMessage("profile-status", error.message, false);
+        showMessage(
+            "profile-status",
+            error.message,
+            false
+        );
     }
 }
 
 
-// ==========================================
-// UPDATE PROFILE
-// ==========================================
-
 async function updateUserProfile(event) {
     event.preventDefault();
 
-    const userId = getUserId();
+    if (!requireLogin()) return;
 
-    if (!userId) {
-        showMessage(
-            "profile-status",
-            "Please login first.",
-            false
-        );
-        return;
-    }
+    const userId = getUserId();
 
     const fullName = getElement("profile-name")?.value.trim();
     const email = getElement("profile-email")?.value.trim();
@@ -1584,10 +1711,7 @@ async function updateUserProfile(event) {
         const result = await apiRequest(
             `${API_BASE}/UserProfile/${userId}`,
             "PUT",
-            {
-                fullName,
-                email
-            }
+            { fullName, email }
         );
 
         localStorage.setItem("hackForgeUserName", fullName);
@@ -1601,27 +1725,25 @@ async function updateUserProfile(event) {
         await loadUserProfile();
 
     } catch (error) {
-        showMessage("profile-status", error.message, false);
+        showMessage(
+            "profile-status",
+            error.message,
+            false
+        );
     }
 }
+
 // ==========================================
 // NOTIFICATIONS
 // ==========================================
 
 async function loadNotifications() {
+    if (!requireLogin()) return;
+
     const container = getElement("notification-container");
     const userId = getUserId();
 
     if (!container) return;
-
-    if (!userId) {
-        container.innerHTML = `
-            <div class="feature-card">
-                <p>Please login to view your notifications.</p>
-            </div>
-        `;
-        return;
-    }
 
     container.innerHTML = "<p>Loading notifications...</p>";
 
@@ -1644,20 +1766,23 @@ async function loadNotifications() {
             totalElement.textContent = notifications.length;
         }
 
-        const unreadNotifications = notifications.filter(notification => {
-            const isRead = getValue(
-                notification,
-                "isRead",
-                "IsRead",
-                "read",
-                "Read"
-            );
+        const unreadNotifications = notifications.filter(
+            notification => {
+                const isRead = getValue(
+                    notification,
+                    "isRead",
+                    "IsRead",
+                    "read",
+                    "Read"
+                );
 
-            return isRead === false || isRead === 0;
-        });
+                return isRead === false || isRead === 0;
+            }
+        );
 
         if (unreadElement) {
-            unreadElement.textContent = unreadNotifications.length;
+            unreadElement.textContent =
+                unreadNotifications.length;
         }
 
         if (!notifications.length) {
@@ -1667,12 +1792,6 @@ async function loadNotifications() {
                     <p>You don't have any notifications yet.</p>
                 </div>
             `;
-
-            showMessage(
-                "notification-status",
-                "No notifications available."
-            );
-
             return;
         }
 
@@ -1711,23 +1830,15 @@ async function loadNotifications() {
 
             return `
                 <div class="feature-card notification-card">
-
                     <div class="notification-card-header">
-
                         <h3>🔔 Notification</h3>
-
-                        ${getStatusBadge(
-                isRead ? "Read" : "Unread"
-            )}
-
+                        ${getStatusBadge(isRead ? "Read" : "Unread")}
                     </div>
 
                     <p>${escapeHTML(message)}</p>
-
                     <small>${escapeHTML(dateText)}</small>
 
                     <div class="notification-actions">
-
                         ${!isRead ? `
                             <button
                                 type="button"
@@ -1740,14 +1851,12 @@ async function loadNotifications() {
 
                         <button
                             type="button"
-                            class="delete-notification btn btn-outline"
+                            class="delete-notification btn btn-secondary"
                             data-notification-id="${escapeHTML(id)}"
                         >
                             Delete
                         </button>
-
                     </div>
-
                 </div>
             `;
         }).join("");
@@ -1772,11 +1881,6 @@ async function loadNotifications() {
     }
 }
 
-
-// ==========================================
-// MARK NOTIFICATION AS READ
-// ==========================================
-
 async function markNotificationRead(notificationId) {
     try {
         const result = await apiRequest(
@@ -1800,17 +1904,10 @@ async function markNotificationRead(notificationId) {
     }
 }
 
-
-// ==========================================
-// DELETE NOTIFICATION
-// ==========================================
-
 async function deleteNotification(notificationId) {
-    const confirmed = confirm(
-        "Are you sure you want to delete this notification?"
-    );
-
-    if (!confirmed) return;
+    if (!confirm("Are you sure you want to delete this notification?")) {
+        return;
+    }
 
     try {
         const result = await apiRequest(
@@ -1834,9 +1931,8 @@ async function deleteNotification(notificationId) {
     }
 }
 
-
 // ==========================================
-// ADMIN AUTHORIZATION HELPERS
+// ADMIN AUTHORIZATION
 // ==========================================
 
 function isAdminUser() {
@@ -1845,54 +1941,68 @@ function isAdminUser() {
     return String(role || "").toLowerCase() === "admin";
 }
 
+// Check whether logged-in user is Institution Admin
+function isInstitutionAdminUser() {
+    const role = localStorage.getItem("hackForgeUserRole");
+
+    return String(role || "").toLowerCase() === "institutionadmin";
+}
 
 function updateAdminNavigation() {
-    const adminLink = getElement("admin-nav-link");
+    const adminLink = getElement("admin-sidebar-item");
     const adminPanel = getElement("admin-panel");
 
-    const showAdmin = isAdminUser();
+    const institutionLink = getElement("institution-sidebar-item");
+    const institutionDashboard = getElement("institution-dashboard");
 
+    const loggedIn = isLoggedIn();
+
+    const adminAllowed = loggedIn && isAdminUser();
+
+    const institutionAllowed =
+        loggedIn && isInstitutionAdminUser();
+
+    // Admin navigation
     if (adminLink) {
-        adminLink.hidden = !showAdmin;
+        adminLink.hidden = !adminAllowed;
     }
 
     if (adminPanel) {
-        adminPanel.hidden = !showAdmin;
+        adminPanel.hidden = !adminAllowed;
+    }
+
+    // Institution Admin navigation
+    if (institutionLink) {
+        institutionLink.hidden = !institutionAllowed;
+    }
+
+    if (institutionDashboard) {
+        institutionDashboard.hidden = !institutionAllowed;
     }
 }
-
 
 // ==========================================
 // ADMIN DASHBOARD
 // ==========================================
 
+
 async function loadAdminPanel() {
     const status = getElement("admin-status");
 
-    if (!isAdminUser()) {
+    if (!isLoggedIn() || !isAdminUser()) {
         updateAdminNavigation();
 
         if (status) {
             status.textContent =
-                "Access denied. Please login with an Admin account.";
-        }
-
-        return;
-    }
-
-    const token = sessionStorage.getItem("hackForgeToken");
-
-    if (!token) {
-        if (status) {
-            status.textContent =
-                "Your login session has expired. Please login again.";
+                "Access denied. Admin login required.";
         }
 
         return;
     }
 
     if (status) {
-        status.textContent = "Loading secure admin information...";
+        status.textContent =
+            "Loading secure admin information...";
     }
 
     try {
@@ -1903,26 +2013,27 @@ async function loadAdminPanel() {
             apiRequest(`${API_BASE}/Admin/teams`)
         ]);
 
-        const dashboard = results[0].statistics || results[0];
+        const dashboard =
+            results[0].statistics ||
+            results[0].Statistics ||
+            results[0];
 
-        const users = getArray(results[1], [
-            "users",
-            "Users",
-            "data"
-        ]);
+        const users = getArray(
+            results[1],
+            ["users", "Users", "data"]
+        );
 
-        const hackathons = getArray(results[2], [
-            "hackathons",
-            "Hackathons",
-            "data"
-        ]);
+        const hackathons = getArray(
+            results[2],
+            ["hackathons", "Hackathons", "data"]
+        );
 
-        const teams = getArray(results[3], [
-            "teams",
-            "Teams",
-            "data"
-        ]);
+        const teams = getArray(
+            results[3],
+            ["teams", "Teams", "data"]
+        );
 
+        // Main Statistics
         setAdminStatistic(
             "admin-total-users",
             getNumber(dashboard, "totalUsers", "TotalUsers")
@@ -1940,12 +2051,46 @@ async function loadAdminPanel() {
 
         setAdminStatistic(
             "admin-total-registrations",
-            getNumber(
-                dashboard,
-                "totalRegistrations",
-                "TotalRegistrations"
-            )
+            getNumber(dashboard, "totalRegistrations", "TotalRegistrations")
         );
+
+        // Role-wise User Statistics
+        const roleCounts = {
+            Admin: 0,
+            Participant: 0,
+            InstitutionAdmin: 0
+        };
+
+        users.forEach(user => {
+            const role = String(
+                getValue(user, "role", "Role") || "Participant"
+            );
+
+            if (roleCounts[role] !== undefined) {
+                roleCounts[role]++;
+            }
+        });
+
+        const adminRoleStats = getElement("admin-role-statistics");
+
+        if (adminRoleStats) {
+            adminRoleStats.innerHTML = `
+                <div class="hf-admin-role-stat">
+                    <strong>${roleCounts.Admin}</strong>
+                    <span>Admins</span>
+                </div>
+
+                <div class="hf-admin-role-stat">
+                    <strong>${roleCounts.Participant}</strong>
+                    <span>Participants</span>
+                </div>
+
+                <div class="hf-admin-role-stat">
+                    <strong>${roleCounts.InstitutionAdmin}</strong>
+                    <span>Institution Admins</span>
+                </div>
+            `;
+        }
 
         renderAdminUsers(users);
         renderAdminHackathons(hackathons);
@@ -1953,15 +2098,17 @@ async function loadAdminPanel() {
 
         if (status) {
             status.textContent =
-                "Admin data loaded successfully. You are viewing the secure administration panel.";
-            status.style.color = "#36d399";
+                "Admin data loaded successfully.";
+
+            status.style.color = "#16865b";
         }
 
     } catch (error) {
         if (status) {
             status.textContent =
                 `Unable to load admin data: ${error.message}`;
-            status.style.color = "#ff6b6b";
+
+            status.style.color = "#dc3545";
         }
 
         console.error("Admin panel error:", error);
@@ -1978,13 +2125,9 @@ function setAdminStatistic(elementId, value) {
 }
 
 
-// ==========================================
-// ADMIN - USERS TABLE
-// ==========================================
 
 function renderAdminUsers(users) {
     const container = getElement("admin-users-table");
-
     if (!container) return;
 
     if (!users.length) {
@@ -1994,9 +2137,7 @@ function renderAdminUsers(users) {
 
     container.innerHTML = `
         <div class="hf-admin-table-wrap">
-
             <table class="hf-admin-table">
-
                 <thead>
                     <tr>
                         <th>User ID</th>
@@ -2004,64 +2145,413 @@ function renderAdminUsers(users) {
                         <th>Email</th>
                         <th>Role</th>
                         <th>Created At</th>
+                        <th>Actions</th>
                     </tr>
                 </thead>
 
                 <tbody>
                     ${users.map(user => `
                         <tr>
+                            <td>${escapeHTML(getValue(user, "id", "Id"))}</td>
 
-                            <td>
-                                ${escapeHTML(getValue(user, "id", "Id"))}
-                            </td>
-
-                            <td>
-                                ${escapeHTML(
+                            <td>${escapeHTML(
         getValue(user, "fullName", "FullName")
-    )}
-                            </td>
+    )}</td>
 
-                            <td>
-                                ${escapeHTML(
+                            <td>${escapeHTML(
         getValue(user, "email", "Email")
-    )}
-                            </td>
+    )}</td>
 
-                            <td>
-                                ${getStatusBadge(
-        getValue(user, "role", "Role") ||
-        "Participant"
-    )}
-                            </td>
+                            <td>${getStatusBadge(
+        getValue(user, "role", "Role") || "Participant"
+    )}</td>
 
-                            <td>
-                                ${escapeHTML(
+                            <td>${escapeHTML(
         getValue(user, "createdAt", "CreatedAt")
             ? new Date(
                 getValue(user, "createdAt", "CreatedAt")
             ).toLocaleDateString()
             : "N/A"
-    )}
-                            </td>
+    )}</td>
 
+                            <td>
+                                <button
+                                    type="button"
+                                    class="hf-admin-edit-user"
+                                    data-user-id="${escapeHTML(
+        getValue(user, "id", "Id")
+    )}">
+                                    Edit
+                                </button>
+
+                                <button
+                                    type="button"
+                                    class="hf-admin-delete-user"
+                                    data-user-id="${escapeHTML(
+        getValue(user, "id", "Id")
+    )}">
+                                    Delete
+                                </button>
+                            </td>
                         </tr>
                     `).join("")}
                 </tbody>
-
             </table>
-
         </div>
     `;
 }
 
 
-// ==========================================
-// ADMIN - HACKATHONS TABLE
-// ==========================================
+
+
+async function editAdminUser(userId) {
+    const newName = prompt("Enter updated full name:");
+    if (newName === null) return;
+
+    const fullName = newName.trim();
+
+    if (!fullName) {
+        alert("Full name cannot be empty.");
+        return;
+    }
+
+    const newEmail = prompt("Enter updated email address:");
+    if (newEmail === null) return;
+
+    const email = newEmail.trim();
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        alert("Please enter a valid email address.");
+        return;
+    }
+
+    const newRole = prompt("Enter role: Participant or Admin");
+    if (newRole === null) return;
+
+    const role = newRole.trim();
+
+    if (!["Participant", "Admin"].includes(role)) {
+        alert("Role must be Participant or Admin.");
+        return;
+    }
+
+    if (
+        Number(userId) === Number(getUserId()) &&
+        role !== "Admin"
+    ) {
+        alert("You cannot remove your own Admin role.");
+        return;
+    }
+
+    try {
+        await apiRequest(
+            `${API_BASE}/Admin/users/${userId}`,
+            "PUT",
+            {
+                fullName: fullName,
+                email: email,
+                role: role
+            }
+        );
+
+        alert("User updated successfully!");
+        await loadAdminPanel();
+
+    } catch (error) {
+        alert("Unable to update user: " + error.message);
+        console.error("User update error:", error);
+    }
+}
+
+
+async function deleteAdminUser(userId) {
+    const confirmed = confirm(
+        `Are you sure you want to delete User ID ${userId}? This action cannot be undone.`
+    );
+
+    if (!confirmed) return;
+
+    try {
+        await apiRequest(
+            `${API_BASE}/Admin/users/${userId}`,
+            "DELETE"
+        );
+
+        alert("User deleted successfully!");
+
+        await loadAdminPanel();
+
+    } catch (error) {
+        alert("Unable to delete user: " + error.message);
+        console.error("Delete user error:", error);
+    }
+}
+
+
+async function editAdminHackathon(hackathonId) {
+    try {
+        // Fetch existing hackathon details
+        const hackathons = await apiRequest(
+            `${API_BASE}/Admin/hackathons`
+        );
+
+        const hackathon = hackathons.find(
+            h => Number(h.id ?? h.Id) === Number(hackathonId)
+        );
+
+        if (!hackathon) {
+            alert("Hackathon not found.");
+            return;
+        }
+
+        const getDate = value => {
+            if (!value) return "";
+            return String(value).substring(0, 10);
+        };
+
+        // Title
+        const title = prompt(
+            "Enter hackathon title:",
+            hackathon.title ?? hackathon.Title ?? ""
+        );
+        if (title === null) return;
+
+        // Description
+        const description = prompt(
+            "Enter description:",
+            hackathon.description ?? hackathon.Description ?? ""
+        );
+        if (description === null) return;
+
+        // Theme
+        const theme = prompt(
+            "Enter theme:",
+            hackathon.theme ?? hackathon.Theme ?? ""
+        );
+        if (theme === null) return;
+
+        // Dates
+        const startDate = prompt(
+            "Enter start date (YYYY-MM-DD):",
+            getDate(hackathon.startDate ?? hackathon.StartDate)
+        );
+        if (startDate === null) return;
+
+        const endDate = prompt(
+            "Enter end date (YYYY-MM-DD):",
+            getDate(hackathon.endDate ?? hackathon.EndDate)
+        );
+        if (endDate === null) return;
+
+        const registrationDeadline = prompt(
+            "Enter registration deadline (YYYY-MM-DD):",
+            getDate(
+                hackathon.registrationDeadline ??
+                hackathon.RegistrationDeadline
+            )
+        );
+        if (registrationDeadline === null) return;
+
+        // Other details
+        const location = prompt(
+            "Enter location:",
+            hackathon.location ?? hackathon.Location ?? ""
+        );
+        if (location === null) return;
+
+        const mode = prompt(
+            "Enter mode (Online or Offline):",
+            hackathon.mode ?? hackathon.Mode ?? "Online"
+        );
+        if (mode === null) return;
+
+        const maxTeamSize = prompt(
+            "Enter maximum team size:",
+            String(hackathon.maxTeamSize ?? hackathon.MaxTeamSize ?? 4)
+        );
+        if (maxTeamSize === null) return;
+
+        const status = prompt(
+            "Enter status (Upcoming, Ongoing, Completed):",
+            hackathon.status ?? hackathon.Status ?? "Upcoming"
+        );
+        if (status === null) return;
+
+        // Validation
+        if (!title.trim() || !description.trim() || !theme.trim()) {
+            alert("Title, description and theme are required.");
+            return;
+        }
+
+        if (
+            !Number.isInteger(Number(maxTeamSize)) ||
+            Number(maxTeamSize) < 1
+        ) {
+            alert("Maximum team size must be at least 1.");
+            return;
+        }
+
+        if (
+            !["Online", "Offline"].includes(mode.trim()) ||
+            !["Upcoming", "Ongoing", "Completed"].includes(status.trim())
+        ) {
+            alert("Invalid mode or status.");
+            return;
+        }
+
+        if (
+            !startDate ||
+            !endDate ||
+            !registrationDeadline ||
+            endDate <= startDate ||
+            registrationDeadline > startDate
+        ) {
+            alert("Please enter valid hackathon dates.");
+            return;
+        }
+
+        // Update API
+        await apiRequest(
+            `${API_BASE}/Admin/hackathons/${hackathonId}`,
+            "PUT",
+            {
+                title: title.trim(),
+                description: description.trim(),
+                theme: theme.trim(),
+                startDate: startDate,
+                endDate: endDate,
+                registrationDeadline: registrationDeadline,
+                location: location.trim(),
+                mode: mode.trim(),
+                maxTeamSize: Number(maxTeamSize),
+                status: status.trim()
+            }
+        );
+
+        alert("Hackathon updated successfully!");
+        await loadAdminPanel();
+
+    } catch (error) {
+        alert("Unable to update hackathon: " + error.message);
+        console.error("Hackathon update error:", error);
+    }
+}
+
+
+async function deleteAdminHackathon(hackathonId) {
+    const confirmed = confirm(
+        `Are you sure you want to delete Hackathon ID ${hackathonId}? This action cannot be undone.`
+    );
+
+    if (!confirmed) return;
+
+    try {
+        await apiRequest(
+            `${API_BASE}/Admin/hackathons/${hackathonId}`,
+            "DELETE"
+        );
+
+        alert("Hackathon deleted successfully!");
+
+        await loadAdminPanel();
+
+    } catch (error) {
+        alert("Unable to delete hackathon: " + error.message);
+        console.error("Delete hackathon error:", error);
+    }
+}
+
+async function editAdminTeam(teamId) {
+    try {
+        const teams = await apiRequest(`${API_BASE}/Admin/teams`);
+
+        const team = teams.find(
+            t => Number(t.id ?? t.Id) === Number(teamId)
+        );
+
+        if (!team) {
+            alert("Team not found.");
+            return;
+        }
+
+        const teamName = prompt(
+            "Enter team name:",
+            team.teamName ?? team.TeamName ?? ""
+        );
+        if (teamName === null) return;
+
+        const description = prompt(
+            "Enter team description:",
+            team.description ?? team.Description ?? ""
+        );
+        if (description === null) return;
+
+        const hackathonId = prompt(
+            "Enter Hackathon ID:",
+            String(team.hackathonId ?? team.HackathonId ?? "")
+        );
+        if (hackathonId === null) return;
+
+        if (!teamName.trim()) {
+            alert("Team name is required.");
+            return;
+        }
+
+        if (
+            !Number.isInteger(Number(hackathonId)) ||
+            Number(hackathonId) < 1
+        ) {
+            alert("Please enter a valid Hackathon ID.");
+            return;
+        }
+
+        await apiRequest(
+            `${API_BASE}/Admin/teams/${teamId}`,
+            "PUT",
+            {
+                teamName: teamName.trim(),
+                description: description.trim(),
+                hackathonId: Number(hackathonId)
+            }
+        );
+
+        alert("Team updated successfully!");
+        await loadAdminPanel();
+
+    } catch (error) {
+        alert("Unable to update team: " + error.message);
+        console.error("Team update error:", error);
+    }
+}
+
+
+async function deleteAdminTeam(teamId) {
+    const confirmed = confirm(
+        `Are you sure you want to delete Team ID ${teamId}? This action cannot be undone.`
+    );
+
+    if (!confirmed) return;
+
+    try {
+        await apiRequest(
+            `${API_BASE}/Admin/teams/${teamId}`,
+            "DELETE"
+        );
+
+        alert("Team deleted successfully!");
+
+        await loadAdminPanel();
+
+    } catch (error) {
+        alert("Unable to delete team: " + error.message);
+        console.error("Delete team error:", error);
+    }
+}
+
+
 
 function renderAdminHackathons(hackathons) {
     const container = getElement("admin-hackathons-table");
-
     if (!container) return;
 
     if (!hackathons.length) {
@@ -2071,9 +2561,7 @@ function renderAdminHackathons(hackathons) {
 
     container.innerHTML = `
         <div class="hf-admin-table-wrap">
-
             <table class="hf-admin-table">
-
                 <thead>
                     <tr>
                         <th>ID</th>
@@ -2081,77 +2569,66 @@ function renderAdminHackathons(hackathons) {
                         <th>Location</th>
                         <th>Mode</th>
                         <th>Status</th>
+                        <th>Actions</th>
                     </tr>
                 </thead>
 
                 <tbody>
                     ${hackathons.map(hackathon => `
                         <tr>
-
-                            <td>
-                                ${escapeHTML(
+                            <td>${escapeHTML(
         getValue(hackathon, "id", "Id")
-    )}
-                            </td>
+    )}</td>
+
+                            <td>${escapeHTML(
+        getValue(hackathon, "title", "Title") || "Hackathon"
+    )}</td>
+
+                            <td>${escapeHTML(
+        getValue(hackathon, "location", "Location") || "N/A"
+    )}</td>
+
+                            <td>${escapeHTML(
+        getValue(hackathon, "mode", "Mode") || "N/A"
+    )}</td>
+
+                            <td>${getStatusBadge(
+        getValue(hackathon, "status", "Status") || "Upcoming"
+    )}</td>
 
                             <td>
-                                ${escapeHTML(
-        getValue(
-            hackathon,
-            "title",
-            "Title"
-        ) || "Hackathon"
-    )}
-                            </td>
+                                <button
+                                    type="button"
+                                    class="hf-admin-edit-hackathon"
+                                    data-hackathon-id="${escapeHTML(
+        getValue(hackathon, "id", "Id")
+    )}">
+                                    Edit
+                                </button>
 
-                            <td>
-                                ${escapeHTML(
-        getValue(
-            hackathon,
-            "location",
-            "Location"
-        ) || "N/A"
-    )}
+                                <button
+                                    type="button"
+                                    class="hf-admin-delete-hackathon"
+                                    data-hackathon-id="${escapeHTML(
+        getValue(hackathon, "id", "Id")
+    )}">
+                                    Delete
+                                </button>
                             </td>
-
-                            <td>
-                                ${escapeHTML(
-        getValue(
-            hackathon,
-            "mode",
-            "Mode"
-        ) || "N/A"
-    )}
-                            </td>
-
-                            <td>
-                                ${getStatusBadge(
-        getValue(
-            hackathon,
-            "status",
-            "Status"
-        ) || "Upcoming"
-    )}
-                            </td>
-
                         </tr>
                     `).join("")}
                 </tbody>
-
             </table>
-
         </div>
     `;
 }
 
 
-// ==========================================
-// ADMIN - TEAMS TABLE
-// ==========================================
+
+
 
 function renderAdminTeams(teams) {
     const container = getElement("admin-teams-table");
-
     if (!container) return;
 
     if (!teams.length) {
@@ -2161,9 +2638,7 @@ function renderAdminTeams(teams) {
 
     container.innerHTML = `
         <div class="hf-admin-table-wrap">
-
             <table class="hf-admin-table">
-
                 <thead>
                     <tr>
                         <th>Team ID</th>
@@ -2171,145 +2646,844 @@ function renderAdminTeams(teams) {
                         <th>Hackathon ID</th>
                         <th>Leader ID</th>
                         <th>Created At</th>
+                        <th>Actions</th>
                     </tr>
                 </thead>
 
                 <tbody>
                     ${teams.map(team => `
                         <tr>
+                            <td>${escapeHTML(
+        getValue(team, "id", "Id")
+    )}</td>
 
-                            <td>
-                                ${escapeHTML(getValue(team, "id", "Id"))}
-                            </td>
-
-                            <td>
-                                ${escapeHTML(
+                            <td>${escapeHTML(
         getValue(team, "teamName", "TeamName")
-    )}
-                            </td>
+    )}</td>
 
-                            <td>
-                                ${escapeHTML(
-        getValue(
-            team,
-            "hackathonId",
-            "HackathonId"
-        )
-    )}
-                            </td>
+                            <td>${escapeHTML(
+        getValue(team, "hackathonId", "HackathonId")
+    )}</td>
 
-                            <td>
-                                ${escapeHTML(
-        getValue(
-            team,
-            "leaderId",
-            "LeaderId"
-        )
-    )}
-                            </td>
+                            <td>${escapeHTML(
+        getValue(team, "leaderId", "LeaderId")
+    )}</td>
 
-                            <td>
-                                ${escapeHTML(
+                            <td>${escapeHTML(
         getValue(team, "createdAt", "CreatedAt")
             ? new Date(
                 getValue(team, "createdAt", "CreatedAt")
             ).toLocaleDateString()
             : "N/A"
-    )}
-                            </td>
+    )}</td>
 
+                            <td>
+                                <button
+                                    type="button"
+                                    class="hf-admin-edit-team"
+                                    data-team-id="${escapeHTML(
+        getValue(team, "id", "Id")
+    )}">
+                                    Edit
+                                </button>
+
+                                <button
+                                    type="button"
+                                    class="hf-admin-delete-team"
+                                    data-team-id="${escapeHTML(
+        getValue(team, "id", "Id")
+    )}">
+                                    Delete
+                                </button>
+                            </td>
                         </tr>
                     `).join("")}
                 </tbody>
-
             </table>
-
         </div>
     `;
 }
+
+
+
+// ==========================================
+// INSTITUTION ADMIN DASHBOARD
+// ==========================================
+
+async function loadInstitutionDashboard() {
+
+    if (!isLoggedIn() || !isInstitutionAdminUser()) {
+        updateAdminNavigation();
+        return;
+    }
+
+    const status = getElement("institution-dashboard-status");
+    const table = getElement("institution-students-table");
+
+    if (status) {
+        status.textContent = "Loading institution students...";
+        status.style.color = "#64748b";
+    }
+
+    if (table) {
+        table.innerHTML = "<p>Loading students...</p>";
+    }
+
+    try {
+        const result = await apiRequest(
+            `${API_BASE}/Institution/students`
+        );
+
+        const institutionId = getValue(
+            result,
+            "institutionId",
+            "InstitutionId"
+        );
+
+        const students = getArray(result, [
+            "students",
+            "Students",
+            "data",
+            "items"
+        ]);
+
+        const totalStudents = students.length;
+
+        const verifiedStudents = students.filter(student =>
+            Boolean(
+                getValue(
+                    student,
+                    "isInstitutionVerified",
+                    "IsInstitutionVerified"
+                )
+            )
+        ).length;
+
+        const pendingStudents =
+            totalStudents - verifiedStudents;
+
+        // Update summary cards
+        setAdminStatistic(
+            "institution-admin-id",
+            institutionId ?? "-"
+        );
+
+        setAdminStatistic(
+            "institution-total-students",
+            totalStudents
+        );
+
+        setAdminStatistic(
+            "institution-verified-students",
+            verifiedStudents
+        );
+
+        setAdminStatistic(
+            "institution-pending-students",
+            pendingStudents
+        );
+
+        // No students found
+        if (!students.length) {
+
+            if (table) {
+                table.innerHTML = `
+                    <div class="feature-card">
+                        <h3>No Students Found</h3>
+                        <p>
+                            No participant accounts are currently
+                            linked to your institution.
+                        </p>
+                    </div>
+                `;
+            }
+
+            if (status) {
+                status.textContent =
+                    "Institution dashboard loaded. No students found.";
+
+                status.style.color = "#16865b";
+            }
+
+            return;
+        }
+
+        // Render students table
+        if (table) {
+
+            table.innerHTML = `
+                <table class="hf-admin-table">
+
+                    <thead>
+                        <tr>
+                            <th>Student ID</th>
+                            <th>Full Name</th>
+                            <th>Email</th>
+                            <th>Email Verification</th>
+                            <th>Institution Verification</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        ${students.map(student => {
+
+                const studentId = getValue(
+                    student,
+                    "id",
+                    "Id",
+                    "userId",
+                    "UserId"
+                );
+
+                const name = getValue(
+                    student,
+                    "fullName",
+                    "FullName"
+                ) || "Student";
+
+                const email = getValue(
+                    student,
+                    "email",
+                    "Email"
+                ) || "Not available";
+
+                const emailVerified = Boolean(
+                    getValue(
+                        student,
+                        "isEmailVerified",
+                        "IsEmailVerified"
+                    )
+                );
+
+                const institutionVerified = Boolean(
+                    getValue(
+                        student,
+                        "isInstitutionVerified",
+                        "IsInstitutionVerified"
+                    )
+                );
+
+                return `
+                                <tr>
+
+                                    <td>
+                                        ${escapeHTML(studentId)}
+                                    </td>
+
+                                    <td>
+                                        <strong>
+                                            ${escapeHTML(name)}
+                                        </strong>
+                                    </td>
+
+                                    <td>
+                                        ${escapeHTML(email)}
+                                    </td>
+
+                                    <td>
+                                        ${emailVerified
+                        ? getStatusBadge("Verified")
+                        : getStatusBadge("Pending")}
+                                    </td>
+
+                                    <td>
+                                        ${institutionVerified
+                        ? getStatusBadge("Verified")
+                        : getStatusBadge("Pending")}
+                                    </td>
+
+                                    <td>
+
+                                        <button
+                                            type="button"
+                                            class="btn ${institutionVerified
+                        ? "btn-secondary"
+                        : "btn-primary"} toggle-institution-verification"
+
+                                            data-user-id="${escapeHTML(studentId)}"
+
+                                            data-verified="${institutionVerified}"
+
+                                        >
+                                            ${institutionVerified
+                        ? "Unverify"
+                        : "Verify"}
+                                        </button>
+
+                                    </td>
+
+                                </tr>
+                            `;
+
+            }).join("")}
+
+                    </tbody>
+
+                </table>
+            `;
+        }
+
+        if (status) {
+            status.textContent =
+                "Institution students loaded successfully!";
+
+            status.style.color = "#16865b";
+        }
+
+    } catch (error) {
+
+        console.error(
+            "Institution dashboard error:",
+            error
+        );
+
+        if (table) {
+            table.innerHTML = `
+                <div class="feature-card">
+                    <p>
+                        Unable to load students:
+                        ${escapeHTML(error.message)}
+                    </p>
+                </div>
+            `;
+        }
+
+        if (status) {
+            status.textContent = error.message;
+            status.style.color = "#dc3545";
+        }
+    }
+}
+
+
+// ==========================================
+// VERIFY / UNVERIFY STUDENT
+// ==========================================
+
+async function setStudentInstitutionVerification(
+    userId,
+    isVerified
+) {
+
+    if (!isLoggedIn() || !isInstitutionAdminUser()) {
+        alert("Institution Admin access required.");
+        return;
+    }
+
+    if (!userId) {
+        alert("Invalid student ID.");
+        return;
+    }
+
+    try {
+
+        const result = await apiRequest(
+            `${API_BASE}/Institution/students/${userId}/verification`,
+            "PUT",
+            {
+                isVerified: Boolean(isVerified)
+            }
+        );
+
+        showMessage(
+            "institution-dashboard-status",
+            result.message ||
+            (
+                isVerified
+                    ? "Student verified successfully!"
+                    : "Student verification removed successfully!"
+            )
+        );
+
+        await loadInstitutionDashboard();
+
+    } catch (error) {
+
+        showMessage(
+            "institution-dashboard-status",
+            error.message,
+            false
+        );
+    }
+}
+
+// ==========================================
+// REAL-TIME CHAT - SIGNALR
+// SINGLE IMPLEMENTATION ONLY
+// ==========================================
+
+function setChatConnectionState(isConnected, label = null) {
+    const sendButton = getElement("chat-send-button");
+    const messageInput = getElement("chat-message-input");
+
+    if (sendButton) {
+        sendButton.disabled = !isConnected;
+    }
+
+    if (messageInput) {
+        messageInput.disabled = !isConnected;
+    }
+
+    if (label) {
+        showMessage(
+            "chat-status",
+            label,
+            isConnected
+        );
+    }
+}
+
+// Load available teams in chat dropdown
+
+async function loadChatTeams() {
+    if (!requireLogin()) return;
+
+    const select = getElement("chat-team-select");
+    if (!select) return;
+
+    try {
+        const result = await apiRequest(
+            `${API_BASE}/Team`
+        );
+
+        const teams = getArray(result, [
+            "teams",
+            "Teams",
+            "data",
+            "items"
+        ]);
+
+        const previousValue = select.value;
+
+        select.innerHTML =
+            `<option value="">Select your team</option>`;
+
+        teams.forEach(team => {
+            const id = getValue(team, "id", "Id");
+
+            const name =
+                getValue(team, "teamName", "TeamName") ||
+                `Team ${id}`;
+
+            const option = document.createElement("option");
+
+            option.value = id;
+            option.textContent = name;
+
+            select.appendChild(option);
+        });
+
+        if (previousValue) {
+            select.value = previousValue;
+        }
+
+    } catch (error) {
+        console.error("Could not load chat teams:", error);
+
+        showMessage(
+            "chat-status",
+            error.message,
+            false
+        );
+    }
+}
+
+// Connect to selected team
+
+async function connectToTeamChat() {
+    if (!requireLogin()) return;
+
+    const teamSelect = getElement("chat-team-select");
+    const connectButton = getElement("connect-chat-btn");
+    const messagesContainer = getElement("chat-messages");
+
+    const teamId = Number(teamSelect?.value);
+
+    if (!teamId) {
+        showMessage(
+            "chat-status",
+            "Please select a team first.",
+            false
+        );
+        return;
+    }
+
+    if (typeof signalR === "undefined") {
+        showMessage(
+            "chat-status",
+            "SignalR library is missing. Check index.html.",
+            false
+        );
+        return;
+    }
+
+    if (connectButton) {
+        connectButton.disabled = true;
+        connectButton.textContent = "Connecting...";
+    }
+
+    setChatConnectionState(
+        false,
+        "Connecting to team chat..."
+    );
+
+    try {
+        // Stop previous connection before creating a new one.
+        if (chatConnection) {
+            const oldConnection = chatConnection;
+
+            chatConnection = null;
+
+            await oldConnection.stop();
+        }
+
+        selectedChatTeamId = teamId;
+        sendingChatMessage = false;
+
+        if (messagesContainer) {
+            messagesContainer.innerHTML = `
+                <div class="chat-system-message">
+                    Connecting to team chat...
+                </div>
+            `;
+        }
+
+        const connection =
+            new signalR.HubConnectionBuilder()
+                .withUrl(HUB_URL, {
+                    accessTokenFactory: () =>
+                        sessionStorage.getItem("hackForgeToken") || ""
+                })
+                .withAutomaticReconnect()
+                .build();
+
+        chatConnection = connection;
+
+        // Only one ReceiveMessage handler is registered.
+        connection.off("ReceiveMessage");
+
+        connection.on("ReceiveMessage", message => {
+            if (chatConnection !== connection) return;
+
+            if (
+                Number(message.teamId) !==
+                Number(selectedChatTeamId)
+            ) {
+                return;
+            }
+
+            displayChatMessage(message);
+        });
+
+        // Reconnecting state.
+        connection.onreconnecting(() => {
+            if (chatConnection !== connection) return;
+
+            setChatConnectionState(
+                false,
+                "Connection lost. Reconnecting..."
+            );
+        });
+
+        // Rejoin the group after automatic reconnection.
+        connection.onreconnected(async () => {
+            if (chatConnection !== connection) return;
+
+            try {
+                await connection.invoke(
+                    "JoinTeamChat",
+                    selectedChatTeamId
+                );
+
+                setChatConnectionState(
+                    true,
+                    "Reconnected successfully!"
+                );
+
+            } catch (error) {
+                setChatConnectionState(
+                    false,
+                    error.message
+                );
+            }
+        });
+
+        // Connection closed.
+        connection.onclose(() => {
+            if (chatConnection !== connection) return;
+
+            setChatConnectionState(
+                false,
+                "Chat disconnected. Please reconnect."
+            );
+
+            if (connectButton) {
+                connectButton.disabled = false;
+                connectButton.textContent = "Connect to Chat";
+            }
+        });
+
+        await connection.start();
+
+        await connection.invoke(
+            "JoinTeamChat",
+            teamId
+        );
+
+        if (messagesContainer) {
+            messagesContainer.innerHTML = `
+                <div class="chat-system-message">
+                    Connected! You can now send messages.
+                </div>
+            `;
+        }
+
+        if (connectButton) {
+            connectButton.disabled = false;
+            connectButton.textContent = "Connected";
+        }
+
+        setChatConnectionState(
+            true,
+            "Connected to team chat successfully!"
+        );
+
+    } catch (error) {
+        console.error(
+            "Team chat connection error:",
+            error
+        );
+
+        if (chatConnection) {
+            const failedConnection = chatConnection;
+
+            chatConnection = null;
+
+            try {
+                await failedConnection.stop();
+            } catch { }
+        }
+
+        selectedChatTeamId = null;
+
+        if (connectButton) {
+            connectButton.disabled = false;
+            connectButton.textContent = "Connect to Chat";
+        }
+
+        setChatConnectionState(
+            false,
+            error.message
+        );
+    }
+}
+
+// Display incoming messages safely.
+
+function displayChatMessage(message) {
+    const container = getElement("chat-messages");
+    if (!container) return;
+
+    const placeholder =
+        container.querySelector(".chat-system-message");
+
+    if (placeholder) {
+        placeholder.remove();
+    }
+
+    const currentUserId = Number(getUserId());
+    const senderId = Number(message.userId);
+
+    const isOwnMessage = currentUserId === senderId;
+
+    const messageElement = document.createElement("div");
+
+    messageElement.className = isOwnMessage
+        ? "chat-message own-message"
+        : "chat-message other-message";
+
+    const sender = document.createElement("strong");
+
+    sender.textContent = isOwnMessage
+        ? "You"
+        : message.senderName || "Team Member";
+
+    const content = document.createElement("p");
+
+    content.textContent = message.message || "";
+
+    const timestamp = document.createElement("small");
+
+    timestamp.textContent = message.sentAt
+        ? new Date(message.sentAt).toLocaleTimeString()
+        : "Just now";
+
+    messageElement.appendChild(sender);
+    messageElement.appendChild(content);
+    messageElement.appendChild(timestamp);
+
+    container.appendChild(messageElement);
+
+    container.scrollTop = container.scrollHeight;
+}
+
+// Send one message only.
+
+async function sendTeamChatMessage(event) {
+    event.preventDefault();
+
+    // Prevent rapid double-click or repeated form submission.
+    if (sendingChatMessage) return;
+
+    const input = getElement("chat-message-input");
+    const sendButton = getElement("chat-send-button");
+
+    const message = input?.value.trim();
+
+    if (!message) {
+        showMessage(
+            "chat-status",
+            "Please enter a message.",
+            false
+        );
+        return;
+    }
+
+    if (
+        !chatConnection ||
+        typeof signalR === "undefined" ||
+        chatConnection.state !== signalR.HubConnectionState.Connected ||
+        !selectedChatTeamId
+    ) {
+        setChatConnectionState(
+            false,
+            "Connect to a team chat first."
+        );
+        return;
+    }
+
+    sendingChatMessage = true;
+
+    if (sendButton) {
+        sendButton.disabled = true;
+    }
+
+    try {
+        await chatConnection.invoke(
+            "SendMessage",
+            selectedChatTeamId,
+            message
+        );
+
+        input.value = "";
+        input.focus();
+
+    } catch (error) {
+        showMessage(
+            "chat-status",
+            error.message,
+            false
+        );
+
+    } finally {
+        sendingChatMessage = false;
+
+        const connected =
+            chatConnection &&
+            typeof signalR !== "undefined" &&
+            chatConnection.state ===
+            signalR.HubConnectionState.Connected;
+
+        if (sendButton) {
+            sendButton.disabled = !connected;
+        }
+    }
+}
+
 // ==========================================
 // EVENT LISTENERS
+// Register only once during initialization.
 // ==========================================
 
 function setupEventListeners() {
+    getElement("register-form")?.addEventListener(
+        "submit",
+        registerUser
+    );
 
-    // REGISTER FORM
-    const registerForm = getElement("register-form");
+    getElement("login-form")?.addEventListener(
+        "submit",
+        loginUser
+    );
 
-    if (registerForm) {
-        registerForm.addEventListener("submit", registerUser);
-    }
+    getElement("create-team-form")?.addEventListener(
+        "submit",
+        createTeam
+    );
 
-    // LOGIN FORM
-    const loginForm = getElement("login-form");
+    getElement("profile-form")?.addEventListener(
+        "submit",
+        updateUserProfile
+    );
 
-    if (loginForm) {
-        loginForm.addEventListener("submit", loginUser);
-    }
+    getElement("logout-button")?.addEventListener(
+        "click",
+        logoutUser
+    );
 
-    // CREATE TEAM FORM
-    const createTeamForm = getElement("create-team-form");
-
-    if (createTeamForm) {
-        createTeamForm.addEventListener("submit", createTeam);
-    }
-
-    // PROFILE FORM
-    const profileForm = getElement("profile-form");
-
-    if (profileForm) {
-        profileForm.addEventListener("submit", updateUserProfile);
-    }
-
-    // REFRESH HACKATHONS
     getElement("refresh-hackathons")?.addEventListener(
         "click",
         loadHackathons
     );
 
-    // REFRESH TEAMS
     getElement("refresh-teams")?.addEventListener(
         "click",
         loadTeams
     );
 
-    // REFRESH LEADERBOARD
     getElement("refresh-leaderboard")?.addEventListener(
         "click",
         loadLeaderboard
     );
 
-    // REFRESH DASHBOARD
     getElement("refresh-dashboard")?.addEventListener(
         "click",
         loadDashboard
     );
 
-    // REFRESH PROFILE
     getElement("refresh-profile")?.addEventListener(
         "click",
         loadUserProfile
     );
 
-    // REFRESH NOTIFICATIONS
     getElement("refresh-notifications")?.addEventListener(
         "click",
         loadNotifications
     );
 
-    // REFRESH ADMIN PANEL
     getElement("refresh-admin")?.addEventListener(
         "click",
         loadAdminPanel
     );
 
-    // FIND TEAMMATES
     getElement("find-recommendations")?.addEventListener(
         "click",
         loadTeamRecommendations
     );
 
-    // HACKATHON REGISTRATION BUTTONS
+    getElement("connect-chat-btn")?.addEventListener(
+        "click",
+        connectToTeamChat
+    );
+
+    getElement("team-chat-form")?.addEventListener(
+        "submit",
+        sendTeamChatMessage
+    );
+
+    // Hackathon registration - delegated listener.
     getElement("hackathon-container")?.addEventListener(
         "click",
         event => {
@@ -2325,11 +3499,13 @@ function setupEventListeners() {
         }
     );
 
-    // JOIN TEAM AND VIEW MEMBERS
+    // Team actions - delegated listener.
     getElement("available-teams")?.addEventListener(
         "click",
         event => {
-            const joinButton = event.target.closest(".join-team-btn");
+            const joinButton = event.target.closest(
+                ".join-team-btn"
+            );
 
             if (joinButton) {
                 joinTeam(joinButton.dataset.teamId);
@@ -2341,12 +3517,14 @@ function setupEventListeners() {
             );
 
             if (membersButton) {
-                loadTeamMembers(membersButton.dataset.teamId);
+                loadTeamMembers(
+                    membersButton.dataset.teamId
+                );
             }
         }
     );
 
-    // NOTIFICATION ACTIONS
+    // Notification actions - delegated listener.
     getElement("notification-container")?.addEventListener(
         "click",
         event => {
@@ -2373,8 +3551,7 @@ function setupEventListeners() {
         }
     );
 
-    // ADMIN NAVIGATION
-    getElement("admin-nav-link")?.addEventListener(
+    getElement("admin-sidebar-item")?.addEventListener(
         "click",
         () => {
             if (isAdminUser()) {
@@ -2382,63 +3559,224 @@ function setupEventListeners() {
             }
         }
     );
+
+
+    // Admin User Edit Button
+    getElement("admin-users-table")?.addEventListener(
+        "click",
+        event => {
+            const button = event.target.closest(
+                ".hf-admin-edit-user"
+            );
+
+            if (!button) return;
+
+            const userId = button.dataset.userId;
+
+            editAdminUser(userId);
+        }
+    );
+
+
+    // Admin User Delete Button
+    getElement("admin-users-table")?.addEventListener(
+        "click",
+        event => {
+            const button = event.target.closest(
+                ".hf-admin-delete-user"
+            );
+
+            if (!button) return;
+
+            const userId = button.dataset.userId;
+
+            deleteAdminUser(userId);
+        }
+    );
+
+    // Admin Hackathon Edit Button
+    getElement("admin-hackathons-table")?.addEventListener(
+        "click",
+        event => {
+            const button = event.target.closest(
+                ".hf-admin-edit-hackathon"
+            );
+
+            if (!button) return;
+
+            const hackathonId = button.dataset.hackathonId;
+
+            editAdminHackathon(hackathonId);
+        }
+    );
+
+
+    // Admin Hackathon Delete Button
+    getElement("admin-hackathons-table")?.addEventListener(
+        "click",
+        event => {
+            const button = event.target.closest(
+                ".hf-admin-delete-hackathon"
+            );
+
+            if (!button) return;
+
+            const hackathonId = button.dataset.hackathonId;
+
+            deleteAdminHackathon(hackathonId);
+        }
+    );
+
+
+    // Admin Team Edit Button
+    getElement("admin-teams-table")?.addEventListener(
+        "click",
+        event => {
+            const button = event.target.closest(
+                ".hf-admin-edit-team"
+            );
+
+            if (!button) return;
+
+            const teamId = button.dataset.teamId;
+
+            editAdminTeam(teamId);
+        }
+    );
+
+
+    // Admin Team Delete Button
+    getElement("admin-teams-table")?.addEventListener(
+        "click",
+        event => {
+            const button = event.target.closest(
+                ".hf-admin-delete-team"
+            );
+
+            if (!button) return;
+
+            const teamId = button.dataset.teamId;
+
+            deleteAdminTeam(teamId);
+        }
+    );
+
+
+    // ==========================================
+    // INSTITUTION ADMIN EVENT LISTENERS
+    // ==========================================
+
+    // Institution Dashboard navigation
+    getElement("institution-sidebar-item")?.addEventListener(
+        "click",
+        () => {
+            if (isInstitutionAdminUser()) {
+                loadInstitutionDashboard();
+            }
+        }
+    );
+
+    // Refresh institution students
+    getElement("refresh-institution-dashboard")?.addEventListener(
+        "click",
+        loadInstitutionDashboard
+    );
+
+    // Verify / Unverify student buttons
+    getElement("institution-students-table")?.addEventListener(
+        "click",
+        event => {
+            const button = event.target.closest(
+                ".toggle-institution-verification"
+            );
+
+            if (!button) return;
+
+            const userId = button.dataset.userId;
+
+            const currentlyVerified =
+                button.dataset.verified === "true";
+
+            setStudentInstitutionVerification(
+                userId,
+                !currentlyVerified
+            );
+        }
+    );
+
 }
 
 
 // ==========================================
-// LOGIN SESSION RESTORATION
+// RESTORE LOGIN SESSION
 // ==========================================
 
 function restoreLoginSession() {
-    const userId = getUserId();
-    const token = sessionStorage.getItem("hackForgeToken");
+    if (!isLoggedIn()) {
+        sessionStorage.removeItem("hackForgeToken");
 
-    if (!userId || !token) {
-        updateAdminNavigation();
+        localStorage.removeItem("hackForgeUserId");
+        localStorage.removeItem("hackForgeUserName");
+        localStorage.removeItem("hackForgeUserEmail");
+        localStorage.removeItem("hackForgeUserRole");
+
+        showPublicSite();
+
         return false;
     }
 
+    showPrivateApp();
     updateAdminNavigation();
 
     return true;
 }
-
 
 // ==========================================
 // INITIAL PAGE LOAD
 // ==========================================
 
 async function initializeHackForge() {
+    console.log("HackForge frontend initialized.");
 
-    console.log("🚀 HackForge frontend initialized.");
+    await loadApprovedInstitutions();
 
+    // Attach all frontend event listeners once.
     setupEventListeners();
 
     const loggedIn = restoreLoginSession();
 
-    // Public platform information
-    await Promise.allSettled([
-        loadHackathons(),
-        loadDashboard(),
-        loadTeams(),
-        loadLeaderboard()
-    ]);
+    // Do not call private APIs before login.
+    if (!loggedIn) {
+        console.log(
+            "Public landing page displayed. Login required."
+        );
 
-    // User-specific information
-    if (loggedIn) {
-        await Promise.allSettled([
-            loadUserProfile(),
-            loadNotifications()
-        ]);
+        setChatConnectionState(false);
 
-        if (isAdminUser()) {
-            await loadAdminPanel();
-        }
+        return;
     }
 
-    console.log("✅ HackForge loading completed.");
-}
+    // Load the private application data.
+    await Promise.allSettled([
+        loadDashboard(),
+        loadHackathons(),
+        loadTeams(),
+        loadLeaderboard(),
+        loadUserProfile(),
+        loadNotifications(),
+        loadChatTeams()
+    ]);
 
+    if (isAdminUser()) {
+        await loadAdminPanel();
+    }
+
+    if (isInstitutionAdminUser()) {
+        await loadInstitutionDashboard();
+    }
+
+    console.log("HackForge loading completed.");
+}
 
 // ==========================================
 // START APPLICATION
@@ -2447,8 +3785,13 @@ async function initializeHackForge() {
 if (document.readyState === "loading") {
     document.addEventListener(
         "DOMContentLoaded",
-        initializeHackForge
+        initializeHackForge,
+        { once: true }
     );
 } else {
     initializeHackForge();
 }
+
+// ==========================================
+// END OF HACKFORGE SCRIPT
+// ==========================================

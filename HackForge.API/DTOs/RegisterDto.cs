@@ -16,5 +16,8 @@ namespace HackForge.API.DTOs
         [Required]
         [MinLength(8)]
         public string Password { get; set; } = string.Empty;
+
+        // Optional college selection
+        public int? InstitutionId { get; set; }
     }
 }

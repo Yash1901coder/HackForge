@@ -1,11 +1,13 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#070b19">
-    <meta name="description" content="HackForge - Discover hackathons, find teammates and build innovative projects together.">
-    <title>HackForge | Build Together</title>
+    <meta name="theme-color" content="#f4f8ff">
+    <meta name="description" content="HackForge - Hackathon Management and Team Matching Platform">
+    <title>HackForge | Innovate. Collaborate. Build.</title>
+
     <link rel="stylesheet" href="style.css">
 
     <style>
@@ -13,10 +15,364 @@
             display: none !important;
         }
 
+        /* PUBLIC LANDING */
+        .public-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 6%;
+            background: rgba(255,255,255,.92);
+            border-bottom: 1px solid #e2eaf5;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+            .public-header .logo {
+                font-size: 1.7rem;
+                font-weight: 800;
+                text-decoration: none;
+            }
+
+        .public-nav {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+
+            .public-nav a {
+                color: #334155;
+                text-decoration: none;
+                font-weight: 600;
+            }
+
+            .public-nav .nav-cta {
+                color: white;
+                padding: 11px 20px;
+                border-radius: 10px;
+                background: linear-gradient(110deg,#2563eb,#0891b2);
+            }
+
+        .public-hero {
+            min-height: 570px;
+            padding: 75px 7%;
+            display: grid;
+            grid-template-columns: 1.1fr .9fr;
+            align-items: center;
+            gap: 40px;
+        }
+
+            .public-hero h1 {
+                font-size: clamp(2.8rem,5vw,4.7rem);
+                line-height: 1.08;
+                color: #17243b;
+                margin: 15px 0;
+            }
+
+                .public-hero h1 span {
+                    color: #2563eb;
+                }
+
+            .public-hero p {
+                color: #64748b;
+                line-height: 1.8;
+                max-width: 620px;
+            }
+
+        .public-hero-art {
+            min-height: 330px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .tech-sphere {
+            width: 245px;
+            height: 245px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 25%,#fff 0 3%,#a5f3fc 9%, #38bdf8 30%,#3b82f6 60%,#312e81 100%);
+            box-shadow: inset -25px -25px 55px rgba(30,64,175,.3), 0 25px 80px rgba(37,99,235,.25);
+            position: relative;
+            animation: floatSphere 6s ease-in-out infinite;
+        }
+
+            .tech-sphere::before,
+            .tech-sphere::after {
+                content: "";
+                position: absolute;
+                inset: -28px;
+                border: 2px solid rgba(37,99,235,.25);
+                border-radius: 50%;
+                transform: rotate(-25deg) scaleY(.38);
+            }
+
+            .tech-sphere::after {
+                transform: rotate(55deg) scaleY(.38);
+            }
+
+        @keyframes floatSphere {
+            0%,100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-16px);
+            }
+        }
+
+        .public-highlights {
+            display: grid;
+            grid-template-columns: repeat(3,1fr);
+            gap: 18px;
+            padding: 20px 7% 60px;
+        }
+
+        .public-highlight {
+            background: white;
+            padding: 24px;
+            border: 1px solid #e2eaf5;
+            border-radius: 18px;
+            box-shadow: 0 12px 35px rgba(30,64,120,.06);
+        }
+
+            .public-highlight h3 {
+                color: #17243b;
+            }
+
+            .public-highlight p {
+                color: #64748b;
+                line-height: 1.6;
+            }
+
+        /* AUTHENTICATION */
+        .auth-section {
+            padding: 65px 7%;
+            background: rgba(255,255,255,.55);
+        }
+
+            .auth-section .section-heading {
+                text-align: center;
+                margin-bottom: 30px;
+            }
+
+        .auth-grid {
+            display: grid;
+            grid-template-columns: repeat(2,minmax(0,1fr));
+            gap: 25px;
+            max-width: 1000px;
+            margin: auto;
+        }
+
+        .auth-card {
+            background: #fff;
+            border: 1px solid #e2eaf5;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 15px 40px rgba(30,64,120,.08);
+        }
+
+            .auth-card h3 {
+                color: #17243b;
+            }
+
+            .auth-card .form-group {
+                margin: 18px 0;
+            }
+
+            .auth-card input {
+                width: 100%;
+                padding: 13px;
+                border: 1px solid #cbd5e1;
+                border-radius: 10px;
+                margin-top: 7px;
+            }
+
+            .auth-card button {
+                width: 100%;
+            }
+
+        /* PRIVATE APPLICATION */
+        .app-layout {
+            min-height: 100vh;
+            display: grid;
+            grid-template-columns: 255px minmax(0,1fr);
+        }
+
+        .app-sidebar {
+            background: #fff;
+            border-right: 1px solid #e2eaf5;
+            padding: 25px 16px;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+        }
+
+        .sidebar-brand {
+            font-size: 1.65rem;
+            font-weight: 800;
+            padding: 5px 12px 28px;
+            color: #17243b;
+        }
+
+            .sidebar-brand span {
+                color: #2563eb;
+            }
+
+        .sidebar-label {
+            color: #94a3b8;
+            font-size: .72rem;
+            font-weight: 800;
+            letter-spacing: 1.2px;
+            padding: 16px 12px 8px;
+        }
+
+        .sidebar-link {
+            display: flex;
+            width: 100%;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            border: 0;
+            border-radius: 10px;
+            background: transparent;
+            color: #475569;
+            text-align: left;
+            font-size: .94rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin: 3px 0;
+        }
+
+            .sidebar-link:hover,
+            .sidebar-link.active {
+                background: #eff6ff;
+                color: #2563eb;
+            }
+
+        .sidebar-logout {
+            margin-top: 25px;
+            color: #dc2626;
+        }
+
+        .app-main {
+            min-width: 0;
+            padding: 25px 35px 50px;
+        }
+
+        .app-topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            padding: 12px 0 25px;
+            border-bottom: 1px solid #e2eaf5;
+            margin-bottom: 25px;
+        }
+
+            .app-topbar h2 {
+                color: #17243b;
+                margin: 0;
+            }
+
+        .app-user {
+            color: #64748b;
+            font-weight: 600;
+        }
+
+        .app-section {
+            display: none;
+            animation: sectionAppear .25s ease;
+        }
+
+            .app-section.active {
+                display: block;
+            }
+
+        @keyframes sectionAppear {
+            from {
+                opacity: 0;
+                transform: translateY(7px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .app-section .section-heading {
+            margin-bottom: 25px;
+        }
+
+        .app-section .feature-card {
+            background: white;
+            border: 1px solid #e2eaf5;
+            border-radius: 16px;
+            padding: 22px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(30,64,120,.05);
+        }
+
+        .app-section input,
+        .app-section textarea,
+        .app-section select {
+            max-width: 100%;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 9px;
+        }
+
+        .app-section .form-group {
+            margin: 15px 0;
+        }
+
+            .app-section .form-group input,
+            .app-section .form-group textarea,
+            .app-section .form-group select {
+                width: 100%;
+            }
+
+        .app-section .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit,minmax(220px,1fr));
+            gap: 18px;
+        }
+
+        .app-section .section-actions {
+            margin: 20px 0;
+        }
+
+        .app-section .analytics-grid {
+            display: grid;
+            gap: 18px;
+        }
+
+        .app-section .analytics-metric {
+            padding: 15px;
+            border: 1px solid #e2eaf5;
+            border-radius: 12px;
+            background: #f8fbff;
+        }
+
+        .app-section .progress-track {
+            height: 9px;
+            background: #e2e8f0;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+            .app-section .progress-track span {
+                display: block;
+                height: 100%;
+                width: 0;
+                background: linear-gradient(90deg,#2563eb,#06b6d4);
+            }
+
         .hf-admin-toolbar {
             display: flex;
             flex-wrap: wrap;
-            align-items: center;
             justify-content: space-between;
             gap: 16px;
             margin: 24px 0;
@@ -24,14 +380,9 @@
 
         .hf-admin-stats {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            grid-template-columns: repeat(auto-fit,minmax(170px,1fr));
             gap: 18px;
-            margin: 24px 0 34px;
-        }
-
-        .hf-admin-data-card {
-            margin: 22px 0;
-            overflow: hidden;
+            margin: 24px 0;
         }
 
         .hf-admin-table-wrap {
@@ -50,1019 +401,830 @@
             .hf-admin-table th,
             .hf-admin-table td {
                 padding: 13px 15px;
-                border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+                border-bottom: 1px solid #e2eaf5;
             }
 
             .hf-admin-table th {
-                color: #7dd3fc;
-                font-size: 0.82rem;
-                text-transform: uppercase;
-                letter-spacing: 0.06em;
+                color: #2563eb;
+                background: #eff6ff;
             }
 
-            .hf-admin-table td {
-                color: inherit;
-                font-size: 0.94rem;
-            }
-
-        .hf-admin-note {
-            opacity: 0.75;
-            font-size: 0.9rem;
-            margin-top: 18px;
+        .leaderboard-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #fff;
         }
 
-        @media (max-width: 640px) {
-            .hf-admin-toolbar {
-                align-items: flex-start;
-                flex-direction: column;
+            .leaderboard-table th,
+            .leaderboard-table td {
+                padding: 13px;
+                border-bottom: 1px solid #e2eaf5;
+                text-align: left;
             }
+
+            .leaderboard-table th {
+                color: #2563eb;
+                background: #eff6ff;
+            }
+
+        .app-footer {
+            padding: 25px;
+            text-align: center;
+            color: #64748b;
+        }
+
+        @media(max-width:900px) {
+            .app-layout {
+                grid-template-columns: 200px minmax(0,1fr);
+            }
+
+            .app-main {
+                padding: 20px;
+            }
+
+            .public-hero {
+                grid-template-columns: 1fr;
+                text-align: center;
+            }
+
+                .public-hero p {
+                    margin-left: auto;
+                    margin-right: auto;
+                }
+
+            .public-highlights {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media(max-width:650px) {
+            .app-layout {
+                display: block;
+            }
+
+            .app-sidebar {
+                position: relative;
+                height: auto;
+                border-right: 0;
+                border-bottom: 1px solid #e2eaf5;
+            }
+
+                .app-sidebar nav {
+                    display: grid;
+                    grid-template-columns: repeat(2,minmax(0,1fr));
+                    gap: 4px;
+                }
+
+            .sidebar-brand {
+                padding-bottom: 12px;
+            }
+
+            .app-main {
+                padding: 16px;
+            }
+
+            .public-nav {
+                gap: 12px;
+            }
+
+                .public-nav a:not(.nav-cta) {
+                    display: none;
+                }
+
+            .auth-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .public-hero {
+                padding: 55px 6%;
+            }
+
+            .tech-sphere {
+                width: 190px;
+                height: 190px;
+            }
+        }
+        /* PREMIUM PROFILE DESIGN */
+
+        .profile-extra-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 18px;
+            margin-top: 25px;
+        }
+
+        .profile-role-card,
+        #profile-institution {
+            background: linear-gradient(135deg, #ffffff, #eff6ff);
+            border: 1px solid #dbeafe;
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 10px 30px rgba(37, 99, 235, 0.07);
+        }
+
+        .profile-role-badge {
+            display: inline-block;
+            width: auto;
+            max-width: 100%;
+            margin-top: 12px;
+            padding: 10px 18px !important;
+            border: 1px solid #bfdbfe !important;
+            border-radius: 30px !important;
+            background: #dbeafe !important;
+            color: #1d4ed8 !important;
+            font-weight: 800;
+            text-align: center;
+        }
+
+        #profile-institution h3 {
+            color: #1d4ed8;
+            margin-bottom: 16px;
+        }
+
+        #profile-institution p {
+            color: #475569;
+            margin: 10px 0;
+            line-height: 1.6;
         }
     </style>
 </head>
 
 <body>
 
-    <!-- NAVIGATION -->
-    <header class="navbar">
+    <!-- PUBLIC WEBSITE: VISIBLE BEFORE LOGIN -->
+    <div id="public-site">
 
-        <a href="#home" class="logo">
-            Hack<span>Forge</span>
-        </a>
+        <header class="public-header">
+            <a href="#home" class="logo">Hack<span>Forge</span></a>
 
-        <nav class="nav-links">
-            <a href="#home">Home</a>
-            <a href="#about">About</a>
-            <a href="#hackathons">Hackathons</a>
-            <a href="#teams">Teams</a>
-            <a href="#team-management">Manage Teams</a>
-            <a href="#leaderboard">Leaderboard</a>
-            <a href="#dashboard">Dashboard</a>
-            <a href="#profile">My Profile</a>
-            <a href="#notifications">Notifications</a>
-            <a href="#admin-panel" id="admin-nav-link" hidden>Admin Panel</a>
-        </nav>
+            <nav class="public-nav">
+                <a href="#home">Home</a>
+                <a href="#about">About</a>
+                <a href="#authentication" class="nav-cta">Login / Create Account</a>
+            </nav>
+        </header>
 
-        <div class="nav-buttons">
-            <a href="#login" class="btn btn-outline">Login</a>
-            <a href="#register" class="btn btn-primary">Create Account</a>
-        </div>
+        <section id="home" class="public-hero">
+            <div>
+                <p class="eyebrow">WELCOME TO HACKFORGE</p>
 
-    </header>
-
-
-    <!-- HERO -->
-    <section id="home" class="hero">
-
-        <div class="hero-content">
-
-            <p class="eyebrow">
-                INNOVATE. COLLABORATE. CREATE.
-            </p>
-
-            <h1>
-                Build the Future.<br>
-                <span>One Hack at a Time.</span>
-            </h1>
-
-            <p>
-                Join HackForge, discover hackathons, connect with talented
-                developers and turn your innovative ideas into reality.
-            </p>
-
-            <div class="hero-buttons">
-                <a href="#register" class="btn btn-primary">
-                    Get Started
-                </a>
-
-                <a href="#hackathons" class="btn btn-outline">
-                    Explore Hackathons
-                </a>
-            </div>
-
-        </div>
-
-        <div class="hero-visual">
-            <canvas id="hero3d"></canvas>
-        </div>
-
-    </section>
-
-
-    <!-- ABOUT -->
-    <section id="about" class="section">
-
-        <div class="section-heading">
-
-            <p class="eyebrow">WHY HACKFORGE?</p>
-
-            <h2>Everything You Need to Build Together</h2>
-
-            <p>One platform. Endless possibilities.</p>
-
-        </div>
-
-        <div class="feature-grid">
-
-            <div class="feature-card">
-                <h3>🏆 Discover Hackathons</h3>
+                <h1>
+                    Build Something
+                    <span>Extraordinary.</span>
+                </h1>
 
                 <p>
-                    Explore exciting hackathons and participate
-                    in innovation challenges.
+                    Your launchpad for innovation. Discover exciting hackathons,
+                    meet ambitious builders, form the right team and turn bold
+                    ideas into real-world projects.
                 </p>
+
+                <div class="hero-trust-row">
+                    <span>✦ Skill-based team matching</span><br>
+                    <span>✦ Live team collaboration</span><br>
+                    <span>✦ One platform, every idea</span>
+                </div>
+
+                <div class="hero-buttons">
+                    <a href="#authentication" class="btn btn-primary">
+                        Get Started
+                    </a>
+                    <a href="#about" class="btn btn-secondary">
+                        Discover HackForge
+                    </a>
+                </div>
             </div>
 
-            <div class="feature-card">
-                <h3>🤝 Find Teammates</h3>
+            <div class="public-hero-art">
+                <div class="tech-sphere"></div>
+            </div>
+        </section>
 
-                <p>
-                    Connect with participants who have
-                    complementary technical skills.
-                </p>
+        <section id="about" class="public-highlights">
+            <div class="public-highlight">
+                <h3>🚀 Discover Hackathons</h3>
+                <p>Explore innovation challenges and participate in exciting hackathons.</p>
             </div>
 
-            <div class="feature-card">
-                <h3>📊 Track Progress</h3>
-
-                <p>
-                    Manage your profile, registrations,
-                    teams and notifications.
-                </p>
+            <div class="public-highlight">
+                <h3>🤝 Build Your Team</h3>
+                <p>Connect with developers and create teams for your next big idea.</p>
             </div>
 
-        </div>
+            <div class="public-highlight">
+                <h3>🧠 Smart Team Matching</h3>
+                <p>Find teammates with matching and complementary technical skills.</p>
+            </div>
+        </section>
 
-    </section>
+        <!-- LOGIN AND REGISTRATION -->
+        <section id="authentication" class="auth-section">
+            <div class="section-heading">
+                <p class="eyebrow">JOIN THE COMMUNITY</p>
+                <h2>Your next big idea starts here.</h2>
+                <p>Sign in or create your HackForge account.</p>
+            </div>
 
+            <div class="auth-grid">
 
-    <!-- HACKATHONS -->
-    <section id="hackathons" class="section">
+                <div class="auth-card">
+                    <p class="eyebrow">WELCOME BACK</p>
+                    <h3>Sign in to HackForge</h3>
 
-        <div class="section-heading">
+                    <form id="login-form">
+                        <div class="form-group">
+                            <label for="login-email">Email</label>
+                            <input type="email" id="login-email"
+                                   placeholder="Enter your email" required>
+                        </div>
 
-            <p class="eyebrow">EXPLORE & PARTICIPATE</p>
+                        <div class="form-group">
+                            <label for="login-password">Password</label>
+                            <input type="password" id="login-password"
+                                   placeholder="Enter your password" required>
+                        </div>
 
-            <h2>Upcoming Hackathons</h2>
+                        <button type="submit" class="btn btn-primary">Login</button>
+                        <p id="login-message" class="status-message"></p>
+                    </form>
+                </div>
 
-            <p>Find your next opportunity to innovate.</p>
+                <div class="auth-card">
+                    <p class="eyebrow">NEW TO HACKFORGE?</p>
+                    <h3>Create your account</h3>
 
-        </div>
+                    <form id="register-form">
+                        <div class="form-group">
+                            <label for="register-name">Full Name</label>
+                            <input type="text" id="register-name"
+                                   placeholder="Enter your full name" required>
+                        </div>
 
-        <p id="hackathon-status" class="status-message">
-            Loading hackathons...
-        </p>
+                        <div class="form-group">
+                            <label for="register-email">Email</label>
+                            <input type="email" id="register-email"
+                                   placeholder="Enter your email" required>
+                        </div>
 
-        <div id="hackathon-container" class="feature-grid"></div>
+                        <div class="form-group">
+                            <label for="register-password">Password</label>
+                            <input type="password" id="register-password"
+                                   placeholder="Create a password" required>
+                        </div>
 
-        <button id="refresh-hackathons" class="btn btn-primary">
-            ↻ Refresh Hackathons
-        </button>
+                        <div class="form-group">
+                            <label for="register-institution">
+                                College / University (Optional)
+                            </label>
 
-    </section>
+                            <select id="register-institution">
+                                <option value="">Loading approved institutions...</option>
+                            </select>
 
+                            <small>
+                                Select your approved college or university.
+                                You can also register without selecting one.
+                            </small>
+                        </div>
 
-    <!-- TEAM MATCHING -->
-    <section id="teams" class="section">
+                        <button type="submit" class="btn btn-primary">
+                            Create Account
+                        </button>
 
-        <div class="section-heading">
+                        <p id="register-message" class="status-message"></p>
+                    </form>
+                </div>
 
-            <p class="eyebrow">BUILD TOGETHER</p>
+            </div>
+        </section>
 
-            <h2>Find Your Perfect Team</h2>
+        <footer class="footer">
+            <a href="#home" class="logo">Hack<span>Forge</span></a>
+            <p>Innovate. Collaborate. Build the Future.</p>
+            <p>© 2026 HackForge. All Rights Reserved.</p>
+        </footer>
 
-            <p>
-                Discover talented participants and find teammates
-                with complementary skills.
-            </p>
+    </div>
 
-        </div>
+    <!-- PRIVATE APPLICATION: SHOWN AFTER SUCCESSFUL LOGIN -->
+    <div id="app-shell" class="app-layout" hidden>
 
-        <button id="find-recommendations" class="btn btn-primary">
-            ✨ Find My Teammates
-        </button>
+        <aside class="app-sidebar">
+            <div class="sidebar-brand">Hack<span>Forge</span></div>
 
-        <div id="team-recommendations"></div>
+            <nav>
+                <p class="sidebar-label">WORKSPACE</p>
 
-    </section>
+                <button class="sidebar-link active" data-section="dashboard">📊 Dashboard</button>
+                <button class="sidebar-link" data-section="hackathons">🚀 Hackathons</button>
+                <button class="sidebar-link" data-section="team-management">👥 Team Management</button>
+                <button class="sidebar-link" data-section="team-chat">💬 Team Chat</button>
+                <button class="sidebar-link" data-section="leaderboard">🏆 Leaderboard</button>
 
+                <p class="sidebar-label">MY ACCOUNT</p>
 
-    <!-- TEAM MANAGEMENT -->
-    <section id="team-management" class="section">
+                <button class="sidebar-link" data-section="profile">👤 My Profile</button>
+                <button class="sidebar-link" data-section="notifications">🔔 Notifications</button>
 
-        <div class="section-heading">
+                <div id="admin-sidebar-item" hidden>
+                    <p class="sidebar-label">ADMINISTRATION</p>
+                    <button class="sidebar-link" data-section="admin-panel">⚙️ Admin Panel</button>
+                </div>
 
-            <p class="eyebrow">CREATE. CONNECT. COLLABORATE.</p>
+                <!-- INSTITUTION ADMIN NAVIGATION -->
+                <div id="institution-sidebar-item" hidden>
+                    <p class="sidebar-label">INSTITUTION MANAGEMENT</p>
+                    <button class="sidebar-link" data-section="institution-dashboard">
+                        🎓 Institution Dashboard
+                    </button>
+                </div>
 
-            <h2>Team Management</h2>
+                <button type="button" id="logout-button" class="sidebar-link sidebar-logout">
+                    ↪ Logout
+                </button>
+            </nav>
+        </aside>
 
-            <p>Create your own team or join an existing team.</p>
+        <main class="app-main">
+            <header class="app-topbar">
+                <div>
+                    <p class="eyebrow">HACKFORGE WORKSPACE</p>
+                    <h2 id="app-page-title">Dashboard</h2>
+                </div>
+                <div class="app-user">
+                    Welcome, <span id="app-user-name">User</span>
+                </div>
+            </header>
 
-        </div>
+            <!-- DASHBOARD -->
+            <section id="dashboard" class="section app-section active">
+                <div class="section-heading">
+                    <p class="eyebrow">PLATFORM OVERVIEW</p>
+                    <h2>📊 HackForge Dashboard</h2>
+                    <p>Track platform activity and participation statistics.</p>
+                </div>
 
-
-        <!-- CREATE TEAM -->
-        <div class="feature-card">
-
-            <h3>🚀 Create Your Team</h3>
-
-            <form id="create-team-form" class="profile-form">
-
-                <label for="team-name">Team Name</label>
-
-                <input type="text"
-                       id="team-name"
-                       placeholder="Enter your team name"
-                       required>
-
-                <label for="team-description">Team Description</label>
-
-                <textarea id="team-description"
-                          placeholder="Describe your team"
-                          rows="4"
-                          required></textarea>
-
-                <label for="team-hackathon">Select Hackathon</label>
-
-                <select id="team-hackathon" required>
-                    <option value="">Loading hackathons...</option>
-                </select>
-
-                <button type="submit" class="btn btn-primary">
-                    Create Team
+                <button id="refresh-dashboard" class="btn btn-secondary">
+                    Refresh Dashboard
                 </button>
 
-                <p id="create-team-status" class="status-message"></p>
-
-            </form>
-
-        </div>
-
-
-        <!-- AVAILABLE TEAMS -->
-        <div class="section-heading" style="margin-top: 45px;">
-
-            <h2>Available Teams</h2>
-
-            <p>
-                Discover teams and join other innovative participants.
-            </p>
-
-        </div>
-
-        <div style="text-align: center; margin-bottom: 25px;">
-
-            <button type="button"
-                    id="refresh-teams"
-                    class="btn btn-primary">
-                ↻ Refresh Teams
-            </button>
-
-        </div>
-
-        <p id="team-list-status" class="status-message"></p>
-
-        <div id="available-teams" class="feature-grid">
-            <p>Loading available teams...</p>
-        </div>
-
-
-        <!-- TEAM MEMBERS -->
-        <div class="section-heading" style="margin-top: 45px;">
-
-            <h2>Team Members</h2>
-
-            <p>View the participants in a team.</p>
-
-        </div>
-
-        <div id="team-members-container">
-            <p>Select a team to view its members.</p>
-        </div>
-
-    </section>
-
-
-    <!-- LEADERBOARD -->
-    <section id="leaderboard" class="section">
-
-        <div class="section-heading">
-
-            <p class="eyebrow">TEAM PERFORMANCE</p>
-
-            <h2>🏆 Team Leaderboard</h2>
-
-            <p>
-                Discover teams and compare their participation
-                across HackForge.
-            </p>
-
-        </div>
-
-        <p id="leaderboard-status" class="status-message">
-            Loading leaderboard...
-        </p>
-
-        <div style="overflow-x: auto;">
-
-            <table class="leaderboard-table">
-
-                <thead>
-                    <tr>
-                        <th>Rank</th>
-                        <th>Team Name</th>
-                        <th>Hackathon ID</th>
-                        <th>Team Leader ID</th>
-                        <th>Team Members</th>
-                    </tr>
-                </thead>
-
-                <tbody id="leaderboard-container">
-                    <tr>
-                        <td colspan="5">Loading leaderboard...</td>
-                    </tr>
-                </tbody>
-
-            </table>
-
-        </div>
-
-        <div style="text-align: center; margin-top: 25px;">
-
-            <button id="refresh-leaderboard" class="btn btn-primary">
-                ↻ Refresh Leaderboard
-            </button>
-
-        </div>
-
-    </section>
-
-
-    <!-- DASHBOARD -->
-    <section id="dashboard" class="section">
-
-        <div class="section-heading">
-
-            <p class="eyebrow">PLATFORM OVERVIEW</p>
-
-            <h2>
-                HackForge <span class="gradient-text">Dashboard</span>
-            </h2>
-
-            <p>Track the growth of our innovation community.</p>
-
-        </div>
-
-
-        <!-- DASHBOARD STATISTICS -->
-        <div class="dashboard-grid">
-
-            <div class="dashboard-card dashboard-users">
-
-                <div class="dashboard-icon">👥</div>
-
-                <p class="dashboard-number" id="totalUsers">0</p>
-
-                <h3>Total Users</h3>
-
-                <span class="dashboard-label">
-                    Community Members
-                </span>
-
-            </div>
-
-
-            <div class="dashboard-card dashboard-hackathons">
-
-                <div class="dashboard-icon">🏆</div>
-
-                <p class="dashboard-number" id="totalHackathons">0</p>
-
-                <h3>Total Hackathons</h3>
-
-                <span class="dashboard-label">
-                    Innovation Events
-                </span>
-
-            </div>
-
-
-            <div class="dashboard-card dashboard-teams">
-
-                <div class="dashboard-icon">🚀</div>
-
-                <p class="dashboard-number" id="totalTeams">0</p>
-
-                <h3>Total Teams</h3>
-
-                <span class="dashboard-label">
-                    Created Teams
-                </span>
-
-            </div>
-
-
-            <div class="dashboard-card dashboard-participants">
-
-                <div class="dashboard-icon">🎯</div>
-
-                <p class="dashboard-number" id="totalParticipants">0</p>
-
-                <h3>Total Participants</h3>
-
-                <span class="dashboard-label">
-                    Active Team Members
-                </span>
-
-            </div>
-
-
-            <div class="dashboard-card dashboard-registrations">
-
-                <div class="dashboard-icon">📋</div>
-
-                <p class="dashboard-number" id="totalRegistrations">0</p>
-
-                <h3>Total Registrations</h3>
-
-                <span class="dashboard-label">
-                    Hackathon Entries
-                </span>
-
-            </div>
-
-        </div>
-
-
-        <!-- PLATFORM ANALYTICS -->
-        <div class="analytics-section">
-
-            <div class="section-heading">
-
-                <p class="eyebrow">COMMUNITY INSIGHTS</p>
-
-                <h2>Platform Analytics</h2>
-
-                <p>
-                    Understand team formation and registration activity.
-                </p>
-
-            </div>
-
-
-            <div class="analytics-grid">
-
-                <!-- TEAM FORMATION RATE -->
-                <div class="analytics-panel">
-
-                    <h3>Team Formation Rate</h3>
-
-                    <div class="analytics-value"
-                         id="analytics-team-rate">
-                        0%
-                    </div>
-
-                    <div class="analytics-track">
-
-                        <div class="analytics-fill"
-                             id="analytics-team-bar"
-                             style="width: 0%"></div>
-
-                    </div>
-
-                    <p>
-                        Teams compared with total participants.
-                    </p>
-
+                <div id="dashboard-stats" class="features-grid">
+                    <div class="feature-card"><h3>Total Users</h3><p id="totalUsers">0</p></div>
+                    <div class="feature-card"><h3>Total Hackathons</h3><p id="totalHackathons">0</p></div>
+                    <div class="feature-card"><h3>Total Teams</h3><p id="totalTeams">0</p></div>
+                    <div class="feature-card"><h3>Total Participants</h3><p id="totalParticipants">0</p></div>
+                    <div class="feature-card"><h3>Total Registrations</h3><p id="totalRegistrations">0</p></div>
                 </div>
 
+                <div class="feature-card">
+                    <h3>Dashboard Analytics</h3>
 
-                <!-- REGISTRATION ACTIVITY -->
-                <div class="analytics-panel">
+                    <div class="analytics-grid">
+                        <div class="analytics-metric">
+                            <div class="metric-heading">
+                                <span>Team formation</span>
+                                <strong id="analytics-team-rate">0%</strong>
+                            </div>
+                            <div class="progress-track"><span id="analytics-team-bar"></span></div>
+                        </div>
 
-                    <h3>Registration Activity</h3>
+                        <div class="analytics-metric">
+                            <div class="metric-heading">
+                                <span>Registration rate</span>
+                                <strong id="analytics-registration-rate">0%</strong>
+                            </div>
+                            <div class="progress-track"><span id="analytics-registration-bar"></span></div>
+                        </div>
 
-                    <div class="analytics-value"
-                         id="analytics-registration-rate">
-                        0%
+                        <div class="analytics-metric">
+                            <div class="metric-heading">
+                                <span>Average team size</span>
+                                <strong id="analytics-average-team">0.0</strong>
+                            </div>
+                            <div class="progress-track"><span id="analytics-average-bar"></span></div>
+                        </div>
                     </div>
 
-                    <div class="analytics-track">
-
-                        <div class="analytics-fill"
-                             id="analytics-registration-bar"
-                             style="width: 0%"></div>
-
-                    </div>
-
-                    <p>
-                        Total hackathon registrations.
-                    </p>
-
+                    <div id="analytics-insights"><p>Loading analytics...</p></div>
                 </div>
 
-
-                <!-- AVERAGE TEAM SIZE -->
-                <div class="analytics-panel">
-
-                    <h3>Average Team Size</h3>
-
-                    <div class="analytics-value"
-                         id="analytics-average-team">
-                        0
+                <div class="feature-card">
+                    <h3>Export Dashboard Report</h3>
+                    <p>Download the dashboard report in PDF or Excel format.</p>
+                    <div class="hero-buttons">
+                        <a href="https://localhost:7167/api/Dashboard/export/pdf"
+                           target="_blank" class="btn btn-primary">Export PDF</a>
+                        <a href="https://localhost:7167/api/Dashboard/export/excel"
+                           target="_blank" class="btn btn-secondary">Export Excel</a>
                     </div>
+                </div>
+            </section>
 
-                    <div class="analytics-track">
-
-                        <div class="analytics-fill"
-                             id="analytics-average-bar"
-                             style="width: 0%"></div>
-
-                    </div>
-
-                    <p>
-                        Participants per team, based on platform totals.
-                    </p>
-
+            <!-- HACKATHONS -->
+            <section id="hackathons" class="section app-section">
+                <div class="section-heading">
+                    <p class="eyebrow">EXPLORE OPPORTUNITIES</p>
+                    <h2>Upcoming Hackathons</h2>
+                    <p>Discover exciting hackathons and register to participate.</p>
                 </div>
 
-            </div>
+                <button id="refresh-hackathons" class="btn btn-secondary">
+                    Refresh Hackathons
+                </button>
 
+                <div id="hackathon-container" class="features-grid">
+                    <p>Loading hackathons...</p>
+                </div>
+            </section>
 
-            <!-- PLATFORM INSIGHTS -->
-            <div class="analytics-insights">
-
-                <h3>📈 Platform Insights</h3>
-
-                <div id="analytics-insights">
-                    <p>Platform insights will appear here.</p>
+            <!-- TEAM MANAGEMENT AND MATCHING -->
+            <section id="team-management" class="section app-section">
+                <div class="section-heading">
+                    <p class="eyebrow">COLLABORATE AND CREATE</p>
+                    <h2>Team Management</h2>
+                    <p>Create teams, join teams and find compatible teammates.</p>
                 </div>
 
-            </div>
+                <p id="team-list-status" class="status-message">Loading teams...</p>
 
-        </div>
+                <div class="feature-card">
+                    <h3>Create a New Team</h3>
 
+                    <form id="create-team-form">
+                        <div class="form-group">
+                            <label for="team-name">Team Name</label>
+                            <input type="text" id="team-name" name="teamName"
+                                   placeholder="Enter your team name" required>
+                        </div>
 
-        <!-- DASHBOARD FOOTER -->
-        <div class="dashboard-footer">
+                        <div class="form-group">
+                            <label for="team-description">Description</label>
+                            <textarea id="team-description" name="description"
+                                      rows="3" placeholder="Describe your team"></textarea>
+                        </div>
 
-            <div>
-                <span class="live-indicator"></span>
-                <span>Live Platform Statistics</span>
-            </div>
+                        <div class="form-group">
+                            <label for="team-hackathon">Hackathon ID</label>
+                            <input type="number" id="team-hackathon"
+                                   name="hackathonId" min="1"
+                                   placeholder="Enter hackathon ID" required>
+                        </div>
 
-            <button id="refresh-dashboard">
-                ↻ Refresh Dashboard
-            </button>
+                        <button type="submit" class="btn btn-primary">Create Team</button>
+                    </form>
+                </div>
 
-        </div>
+                <div class="section-heading">
+                    <h2>Available Teams</h2>
+                    <button id="refresh-teams" class="btn btn-secondary">Refresh Teams</button>
+                </div>
 
-        <p id="dashboard-status" class="dashboard-status"></p>
+                <div id="available-teams" class="features-grid">
+                    <p>Loading teams...</p>
+                </div>
 
-    </section>
+                <div class="section-heading">
+                    <h2>Team Matching</h2>
+                    <p>Discover participants based on your technical skills.</p>
+                    <button id="find-recommendations" class="btn btn-primary">
+                        Find Teammates
+                    </button>
+                </div>
 
+                <div id="team-recommendations" class="features-grid">
+                    <p>Click Find Teammates to view recommendations.</p>
+                </div>
 
-    <!-- MY PROFILE -->
-    <section id="profile" class="section">
+                <div class="section-heading">
+                    <h2>Team Members</h2>
+                    <p>View participants in a team.</p>
+                </div>
 
-        <div class="section-heading">
+                <div id="team-members-container">
+                    <p>Select a team to view its members.</p>
+                </div>
+            </section>
 
-            <p class="eyebrow">YOUR HACKFORGE ACCOUNT</p>
+            <!-- REAL-TIME CHAT -->
+            <section id="team-chat" class="section app-section">
+                <div class="section-heading">
+                    <p class="eyebrow">LIVE COLLABORATION</p>
+                    <h2>💬 Real-Time Team Chat</h2>
+                    <p>Communicate with your hackathon teammates.</p>
+                </div>
 
-            <h2>My Profile</h2>
+                <div class="feature-card">
+                    <h3>Select Your Team</h3>
 
-            <p>
-                Manage your personal information, skills
-                and hackathon activity.
-            </p>
+                    <select id="chat-team-select">
+                        <option value="">Please login first</option>
+                    </select>
 
-        </div>
-
-
-        <div class="profile-container">
-
-            <!-- PERSONAL INFORMATION -->
-            <div class="feature-card">
-
-                <h3>👤 Personal Information</h3>
-
-                <form id="profile-form" class="profile-form">
-
-                    <label for="profile-name">Full Name</label>
-
-                    <input type="text"
-                           id="profile-name"
-                           placeholder="Your Full Name"
-                           required>
-
-                    <label for="profile-email">Email Address</label>
-
-                    <input type="email"
-                           id="profile-email"
-                           placeholder="Your Email Address"
-                           required>
-
-                    <label for="profile-role">Role</label>
-
-                    <input type="text"
-                           id="profile-role"
-                           placeholder="Participant"
-                           readonly>
-
-                    <button type="submit" class="btn btn-primary">
-                        Update Profile
+                    <button type="button" id="connect-chat-btn"
+                            class="btn btn-primary">
+                        Connect to Chat
                     </button>
 
-                    <p id="profile-status" class="status-message"></p>
-
-                </form>
-
-            </div>
-
-
-            <!-- TECHNICAL SKILLS -->
-            <div class="feature-card">
-
-                <h3>💻 My Technical Skills</h3>
-
-                <div id="profile-skills">
-                    <p class="profile-empty">Loading skills...</p>
+                    <p id="chat-status" class="status-message">
+                        Select your team to connect.
+                    </p>
                 </div>
 
-            </div>
+                <div class="feature-card">
+                    <h3>Team Conversation</h3>
 
+                    <div id="chat-messages"
+                         style="height:350px;overflow-y:auto;padding:15px;border:1px solid #e2eaf5;border-radius:12px;margin-bottom:20px;">
+                        <p>Your team messages will appear here after connecting.</p>
+                    </div>
 
-            <!-- MY TEAMS -->
-            <div class="feature-card">
+                    <form id="team-chat-form">
+                        <textarea id="chat-message-input" rows="3"
+                                  maxlength="2000"
+                                  placeholder="Type your message..." required></textarea>
 
-                <h3>🤝 My Teams</h3>
+                        <button type="submit" id="chat-send-button"
+                                class="btn btn-primary" disabled>
+                            Send Message
+                        </button>
+                    </form>
+                </div>
+            </section>
 
-                <div id="profile-teams">
-                    <p class="profile-empty">Loading teams...</p>
+            <!-- LEADERBOARD -->
+            <section id="leaderboard" class="section app-section">
+                <div class="section-heading">
+                    <p class="eyebrow">TEAM PERFORMANCE</p>
+                    <h2>🏆 Team Leaderboard</h2>
+                    <p>Compare team participation across HackForge.</p>
                 </div>
 
-            </div>
+                <p id="leaderboard-status" class="status-message">
+                    Loading leaderboard...
+                </p>
 
-
-            <!-- HACKATHON REGISTRATIONS -->
-            <div class="feature-card">
-
-                <h3>📋 My Hackathon Registrations</h3>
-
-                <div id="profile-registrations">
-                    <p class="profile-empty">Loading registrations...</p>
+                <div style="overflow-x:auto;">
+                    <table class="leaderboard-table">
+                        <thead>
+                            <tr>
+                                <th>Rank</th>
+                                <th>Team Name</th>
+                                <th>Members</th>
+                                <th>Hackathon</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaderboard-container">
+                            <tr><td colspan="4">Loading leaderboard...</td></tr>
+                        </tbody>
+                    </table>
                 </div>
 
-            </div>
+                <button id="refresh-leaderboard" class="btn btn-secondary">
+                    Refresh Leaderboard
+                </button>
+            </section>
 
-        </div>
+            <!-- PROFILE -->
+            <section id="profile" class="section app-section">
+                <div class="section-heading">
+                    <p class="eyebrow">YOUR HACKFORGE ACCOUNT</p>
+                    <h2>My Profile</h2>
+                    <p>View and update your profile and technical skills.</p>
+                </div>
 
+                <button id="refresh-profile" class="btn btn-secondary">
+                    Refresh Profile
+                </button>
 
-        <div style="text-align: center; margin-top: 25px;">
+                <p id="profile-status" class="status-message"></p>
 
-            <button id="refresh-profile" class="btn btn-primary">
-                ↻ Refresh Profile
-            </button>
+                <div class="feature-card">
+                    <form id="profile-form">
+                        <div class="form-group">
+                            <label for="profile-name">Full Name</label>
+                            <input type="text" id="profile-name"
+                                   placeholder="Your full name" required>
+                        </div>
 
-        </div>
+                        <div class="form-group">
+                            <label for="profile-email">Email</label>
+                            <input type="email" id="profile-email"
+                                   placeholder="Your email" required>
+                        </div>
 
-    </section>
+                        <div class="form-group">
+                            <label>Technical Skills</label>
+                            <div id="profile-skills">Your skills will appear here.</div>
+                        </div>
 
+                        <button type="submit" class="btn btn-primary">
+                            Update Profile
+                        </button>
+                    </form>
 
-    <!-- NOTIFICATIONS -->
-    <section id="notifications" class="section">
+                    <div class="profile-extra-grid">
+                        <div class="feature-card profile-role-card">
+                            <h3>👤 Account Role</h3>
+                            <input id="profile-role" class="profile-role-badge"
+                                   type="text" value="Loading..." readonly>
+                        </div>
 
-        <div class="section-heading">
+                        <div class="feature-card">
+                            <h3>Your Teams</h3>
+                            <div id="profile-teams">Login to view your teams.</div>
+                        </div>
 
-            <p class="eyebrow">STAY UPDATED</p>
+                        <div class="feature-card">
+                            <h3>Hackathon Registrations</h3>
+                            <div id="profile-registrations">Login to view registrations.</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
 
-            <h2>Your Notifications</h2>
+            <!-- NOTIFICATIONS -->
+            <section id="notifications" class="section app-section">
+                <div class="section-heading">
+                    <p class="eyebrow">STAY UPDATED</p>
+                    <h2>🔔 Notifications</h2>
+                    <p class="notification-summary">
+                        Total: <strong id="notification-count">0</strong>
+                        · Unread: <strong id="unread-count">0</strong>
+                    </p>
+                </div>
 
-            <p>
-                Stay informed about your HackForge activities,
-                updates and announcements.
-            </p>
+                <button id="refresh-notifications" class="btn btn-secondary">
+                    Refresh Notifications
+                </button>
 
-        </div>
+                <div id="notification-container" class="features-grid">
+                    <p>Loading notifications...</p>
+                </div>
+            </section>
 
+            <!-- ADMIN PANEL -->
+            <section id="admin-panel" class="section app-section" hidden>
+                <div class="section-heading">
+                    <p class="eyebrow">PLATFORM ADMINISTRATION</p>
+                    <h2>⚙️ Admin Panel</h2>
+                    <p>Manage HackForge platform information.</p>
+                </div>
 
-        <div class="notification-toolbar">
+                <button id="refresh-admin" class="btn btn-secondary">
+                    Refresh Admin Panel
+                </button>
 
-            <div>
-
-                <h3>🔔 Notification Center</h3>
-
-                <p id="notification-status" class="status-message">
-                    Your notifications will appear here.
+                <p id="admin-status" class="status-message">
+                    Admin information will appear here.
                 </p>
 
-            </div>
+                <div class="hf-admin-stats">
+                    <div class="feature-card"><h3>Total Users</h3><p id="admin-total-users">0</p></div>
+                    <div class="feature-card"><h3>Hackathons</h3><p id="admin-total-hackathons">0</p></div>
+                    <div class="feature-card"><h3>Teams</h3><p id="admin-total-teams">0</p></div>
+                    <div class="feature-card"><h3>Registrations</h3><p id="admin-total-registrations">0</p></div>
+                </div>
+                <div class="hf-admin-analytics-section">
+                    <h3>Role-wise User Statistics</h3>
+
+                    <div id="admin-role-statistics" class="hf-admin-role-grid">
+                        <div class="hf-admin-role-stat">
+                            <strong>0</strong>
+                            <span>Admins</span>
+                        </div>
+
+                        <div class="hf-admin-role-stat">
+                            <strong>0</strong>
+                            <span>Participants</span>
+                        </div>
+
+                        <div class="hf-admin-role-stat">
+                            <strong>0</strong>
+                            <span>Institution Admins</span>
+                        </div>
+                    </div>
+                </div>
+                <div id="admin-content">
+                    <div class="feature-card">
+                        <h3>Users</h3>
+                        <div id="admin-users-table" class="hf-admin-table-wrap">Loading users...</div>
+                    </div>
+
+                    <div class="feature-card">
+                        <h3>Hackathons</h3>
+                        <div id="admin-hackathons-table" class="hf-admin-table-wrap">Loading hackathons...</div>
+                    </div>
+
+                    <div class="feature-card">
+                        <h3>Teams</h3>
+                        <div id="admin-teams-table" class="hf-admin-table-wrap">Loading teams...</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- INSTITUTION ADMIN DASHBOARD -->
+            <section id="institution-dashboard"
+                     class="section app-section"
+                     hidden>
+
+                <div class="section-heading">
+                    <p class="eyebrow">INSTITUTION MANAGEMENT</p>
+                    <h2>🎓 Institution Admin Dashboard</h2>
+                    <p>Manage students and verify their institution membership.</p>
+                </div>
+
+                <div class="feature-card">
+                    <h3>Institution Overview</h3>
+
+                    <div class="hf-admin-stats">
+
+                        <div class="feature-card">
+                            <h3>Institution ID</h3>
+                            <p id="institution-admin-id">-</p>
+                        </div>
+
+                        <div class="feature-card">
+                            <h3>Total Students</h3>
+                            <p id="institution-total-students">0</p>
+                        </div>
+
+                        <div class="feature-card">
+                            <h3>Verified Students</h3>
+                            <p id="institution-verified-students">0</p>
+                        </div>
+
+                        <div class="feature-card">
+                            <h3>Pending Verification</h3>
+                            <p id="institution-pending-students">0</p>
+                        </div>
+
+                    </div>
+                </div>
+
+                <div class="feature-card">
+
+                    <div class="hf-admin-toolbar">
+                        <div>
+                            <h3>Student Management</h3>
+                            <p>Review and verify students from your institution.</p>
+                        </div>
+
+                        <button type="button"
+                                id="refresh-institution-dashboard"
+                                class="btn btn-secondary">
+                            Refresh Students
+                        </button>
+                    </div>
+
+                    <p id="institution-dashboard-status"
+                       class="status-message">
+                        Student information will appear here.
+                    </p>
 
-            <button id="refresh-notifications"
-                    class="btn btn-primary">
-                ↻ Refresh
-            </button>
+                    <div id="institution-students-table"
+                         class="hf-admin-table-wrap">
+                        Loading students...
+                    </div>
 
-        </div>
+                </div>
 
+            </section>
 
-        <div class="notification-summary">
+            <footer class="app-footer">
+                © 2026 HackForge. Innovate. Collaborate. Build the Future.
+            </footer>
+        </main>
+    </div>
 
-            <div class="dashboard-card">
-
-                <div class="dashboard-icon">📨</div>
-
-                <h3 id="notification-count">0</h3>
-
-                <p>Total Notifications</p>
-
-            </div>
-
-
-            <div class="dashboard-card">
-
-                <div class="dashboard-icon">📩</div>
-
-                <h3 id="unread-count">0</h3>
-
-                <p>Unread Notifications</p>
-
-            </div>
-
-        </div>
-
-
-        <div id="notification-container" class="notification-list">
-
-            <div class="feature-card">
-                <p>Please log in to view your notifications.</p>
-            </div>
-
-        </div>
-
-    </section>
-
-
-    <!-- ADMIN PANEL: VISIBLE ONLY AFTER AN ADMIN LOGIN -->
-    <section id="admin-panel"
-             class="section hf-admin-panel"
-             hidden>
-
-        <div class="section-heading">
-
-            <p class="eyebrow">SECURE CONTROL CENTER</p>
-
-            <h2>
-                HackForge <span class="gradient-text">Admin Panel</span>
-            </h2>
-
-            <p>
-                Platform overview and administrative records.
-            </p>
-
-        </div>
-
-
-        <!-- ADMIN TOOLBAR -->
-        <div class="hf-admin-toolbar">
-
-            <p id="admin-status" class="status-message">
-                Sign in with an Admin account to load this panel.
-            </p>
-
-            <button type="button"
-                    id="refresh-admin"
-                    class="btn btn-primary">
-                ↻ Refresh Admin Data
-            </button>
-
-        </div>
-
-
-        <!-- ADMIN STATISTICS -->
-        <div class="hf-admin-stats">
-
-            <article class="dashboard-card">
-
-                <div class="dashboard-icon">👥</div>
-
-                <p class="dashboard-number"
-                   id="admin-total-users">
-                    —
-                </p>
-
-                <h3>Total Users</h3>
-
-            </article>
-
-
-            <article class="dashboard-card">
-
-                <div class="dashboard-icon">🏆</div>
-
-                <p class="dashboard-number"
-                   id="admin-total-hackathons">
-                    —
-                </p>
-
-                <h3>Hackathons</h3>
-
-            </article>
-
-
-            <article class="dashboard-card">
-
-                <div class="dashboard-icon">🚀</div>
-
-                <p class="dashboard-number"
-                   id="admin-total-teams">
-                    —
-                </p>
-
-                <h3>Teams</h3>
-
-            </article>
-
-
-            <article class="dashboard-card">
-
-                <div class="dashboard-icon">📋</div>
-
-                <p class="dashboard-number"
-                   id="admin-total-registrations">
-                    —
-                </p>
-
-                <h3>Registrations</h3>
-
-            </article>
-
-        </div>
-
-
-        <!-- ADMIN USER MANAGEMENT -->
-        <div class="feature-card hf-admin-data-card">
-
-            <h3>👥 User Management — Registered Users</h3>
-
-            <div id="admin-users-table">
-                <p>Admin data will appear here.</p>
-            </div>
-
-        </div>
-
-
-        <!-- ADMIN HACKATHON MANAGEMENT -->
-        <div class="feature-card hf-admin-data-card">
-
-            <h3>🏆 Hackathon Management — Hackathons</h3>
-
-            <div id="admin-hackathons-table">
-                <p>Admin data will appear here.</p>
-            </div>
-
-        </div>
-
-
-        <!-- ADMIN TEAM MANAGEMENT -->
-        <div class="feature-card hf-admin-data-card">
-
-            <h3>🚀 Team Management — Teams</h3>
-
-            <div id="admin-teams-table">
-                <p>Admin data will appear here.</p>
-            </div>
-
-        </div>
-
-
-        <p class="hf-admin-note">
-            This version provides secure, read-only administration.
-            The API currently exposes GET endpoints only; edit/delete
-            controls will be added after corresponding protected
-            backend endpoints exist.
-        </p>
-
-    </section>
-
-
-    <!-- LOGIN -->
-    <section id="login" class="section auth-section">
-
-        <div class="section-heading">
-
-            <p class="eyebrow">WELCOME BACK</p>
-
-            <h2>Login to HackForge</h2>
-
-            <p>Continue building something extraordinary.</p>
-
-        </div>
-
-
-        <form id="login-form" class="auth-form">
-
-            <label for="login-email">Email Address</label>
-
-            <input type="email"
-                   id="login-email"
-                   placeholder="Email Address"
-                   required>
-
-            <label for="login-password">Password</label>
-
-            <input type="password"
-                   id="login-password"
-                   placeholder="Password"
-                   required>
-
-            <button type="submit" class="btn btn-primary">
-                Login
-            </button>
-
-            <p id="login-message" class="status-message"></p>
-
-            <p>
-                Don't have an account?
-                <a href="#register">Create one here</a>
-            </p>
-
-        </form>
-
-    </section>
-
-
-    <!-- REGISTER -->
-    <section id="register" class="section auth-section">
-
-        <div class="section-heading">
-
-            <p class="eyebrow">JOIN THE COMMUNITY</p>
-
-            <h2>Create Your Account</h2>
-
-            <p>
-                Become part of the HackForge innovation community.
-            </p>
-
-        </div>
-
-
-        <form id="register-form" class="auth-form">
-
-            <label for="register-name">Full Name</label>
-
-            <input type="text"
-                   id="register-name"
-                   placeholder="Full Name"
-                   required>
-
-            <label for="register-email">Email Address</label>
-
-            <input type="email"
-                   id="register-email"
-                   placeholder="Email Address"
-                   required>
-
-            <label for="register-password">Password</label>
-
-            <input type="password"
-                   id="register-password"
-                   placeholder="Create Password"
-                   required>
-
-            <button type="submit" class="btn btn-primary">
-                Create Account
-            </button>
-
-            <p id="register-message" class="status-message"></p>
-
-            <p>
-                Already have an account?
-                <a href="#login">Login here</a>
-            </p>
-
-        </form>
-
-    </section>
-
-
-    <!-- FOOTER -->
-    <footer class="footer">
-
-        <a href="#home" class="logo">
-            Hack<span>Forge</span>
-        </a>
-
-        <p>Innovate. Collaborate. Build the Future.</p>
-
-        <p>© 2026 HackForge. All Rights Reserved.</p>
-
-    </footer>
-
-
-    <!-- SCRIPTS -->
-    <script type="module" src="3d-scene.js"></script>
+    <!-- LIBRARIES AND APPLICATION SCRIPT -->
+    <script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@10.0.0/dist/browser/signalr.min.js"></script>
     <script src="script.js"></script>
+
+    <!-- SECTION NAVIGATION -->
+    <script>
+                document.addEventListener("DOMContentLoaded", function () {
+                    const links = document.querySelectorAll(".sidebar-link[data-section]");
+                    const sections = document.querySelectorAll(".app-section");
+                    const title = document.getElementById("app-page-title");
+
+                    links.forEach(function (link) {
+                        link.addEventListener("click", function () {
+                            const sectionId = link.dataset.section;
+
+                            sections.forEach(section => {
+                                section.classList.toggle("active", section.id === sectionId);
+                            });
+
+                            links.forEach(item => item.classList.remove("active"));
+                            link.classList.add("active");
+
+                            if (title) {
+                                title.textContent = link.textContent.trim().replace(/^[^\w]+/, "");
+                            }
+                        });
+                    });
+                });
+    </script>
 
 </body>
 </html>

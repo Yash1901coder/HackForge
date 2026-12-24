@@ -1,5 +1,6 @@
 
 using HackForge.API.Data;
+using HackForge.API.Hubs;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -10,6 +11,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Controllers
 builder.Services.AddControllers();
+
+// SignalR
+builder.Services.AddSignalR();
 
 // Database Connection
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
@@ -24,7 +28,8 @@ builder.Services.AddCors(options =>
     {
         policy.WithOrigins("http://localhost:5500")
             .AllowAnyHeader()
-            .AllowAnyMethod();
+            .AllowAnyMethod()
+            .AllowCredentials();
     });
 });
 
@@ -58,6 +63,24 @@ builder.Services.AddAuthentication(options =>
         IssuerSigningKey = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(jwtKey)
         )
+    };
+
+    // Allow JWT token through SignalR WebSocket connection
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            var accessToken = context.Request.Query["access_token"];
+            var path = context.HttpContext.Request.Path;
+
+            if (!string.IsNullOrEmpty(accessToken) &&
+                path.StartsWithSegments("/hubs/chat"))
+            {
+                context.Token = accessToken;
+            }
+
+            return Task.CompletedTask;
+        }
     };
 });
 
@@ -114,5 +137,8 @@ app.MapGet("/api/health", () =>
 
 // Map Controllers
 app.MapControllers();
+
+// Map SignalR Chat Hub
+app.MapHub<ChatHub>("/hubs/chat");
 
 app.Run();

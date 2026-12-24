@@ -1,8 +1,10 @@
 ﻿
 using HackForge.API.Data;
 using HackForge.API.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace HackForge.API.Controllers
 {
@@ -22,7 +24,6 @@ namespace HackForge.API.Controllers
         [HttpPost("join")]
         public async Task<IActionResult> JoinTeam(JoinTeamRequest request)
         {
-            // Check whether the team exists
             var team = await _context.Teams
                 .Include(t => t.Hackathon)
                 .FirstOrDefaultAsync(t => t.Id == request.TeamId);
@@ -35,7 +36,6 @@ namespace HackForge.API.Controllers
                 });
             }
 
-            // Check whether the user exists
             var user = await _context.Users
                 .FirstOrDefaultAsync(u => u.Id == request.UserId);
 
@@ -47,7 +47,6 @@ namespace HackForge.API.Controllers
                 });
             }
 
-            // Team leader is already part of the team
             if (team.LeaderId == request.UserId)
             {
                 return BadRequest(new
@@ -56,7 +55,6 @@ namespace HackForge.API.Controllers
                 });
             }
 
-            // Check whether the user has already joined
             var alreadyJoined = await _context.TeamMembers
                 .AnyAsync(tm =>
                     tm.TeamId == request.TeamId &&
@@ -70,11 +68,9 @@ namespace HackForge.API.Controllers
                 });
             }
 
-            // Count existing members
             int currentMembers = await _context.TeamMembers
                 .CountAsync(tm => tm.TeamId == request.TeamId);
 
-            // Count the leader if they are not in TeamMembers
             bool leaderIsMember = await _context.TeamMembers
                 .AnyAsync(tm =>
                     tm.TeamId == request.TeamId &&
@@ -85,8 +81,15 @@ namespace HackForge.API.Controllers
                 currentMembers++;
             }
 
-            // Check maximum team size
-            if (currentMembers >= team.Hackathon!.MaxTeamSize)
+            if (team.Hackathon == null)
+            {
+                return BadRequest(new
+                {
+                    message = "The hackathon associated with this team was not found."
+                });
+            }
+
+            if (currentMembers >= team.Hackathon.MaxTeamSize)
             {
                 return BadRequest(new
                 {
@@ -94,7 +97,6 @@ namespace HackForge.API.Controllers
                 });
             }
 
-            // Add the new team member
             var teamMember = new TeamMember
             {
                 TeamId = request.TeamId,
@@ -120,7 +122,6 @@ namespace HackForge.API.Controllers
         [HttpGet("team/{teamId}")]
         public async Task<IActionResult> GetTeamMembers(int teamId)
         {
-            // Check whether the team exists
             var team = await _context.Teams
                 .Include(t => t.Leader)
                 .FirstOrDefaultAsync(t => t.Id == teamId);
@@ -133,7 +134,6 @@ namespace HackForge.API.Controllers
                 });
             }
 
-            // Get all team members
             var members = await _context.TeamMembers
                 .Where(tm => tm.TeamId == teamId)
                 .Select(tm => new
@@ -153,6 +153,77 @@ namespace HackForge.API.Controllers
                 leaderId = team.LeaderId,
                 leaderName = team.Leader!.FullName,
                 members
+            });
+        }
+
+        // DELETE: api/TeamMember/team/1/members/3
+        // Only the team leader can remove a member
+        [Authorize]
+        [HttpDelete("team/{teamId}/members/{userId}")]
+        public async Task<IActionResult> RemoveTeamMember(
+            int teamId,
+            int userId)
+        {
+            var loggedInUserId = User.FindFirstValue(
+                ClaimTypes.NameIdentifier);
+
+            if (!int.TryParse(loggedInUserId, out int currentUserId))
+            {
+                return Unauthorized(new
+                {
+                    message = "Unable to identify the logged-in user."
+                });
+            }
+
+            var team = await _context.Teams
+                .FirstOrDefaultAsync(t => t.Id == teamId);
+
+            if (team == null)
+            {
+                return NotFound(new
+                {
+                    message = "Team not found."
+                });
+            }
+
+            if (team.LeaderId != currentUserId)
+            {
+                return StatusCode(403, new
+                {
+                    message = "Only the team leader can remove team members."
+                });
+            }
+
+            if (userId == team.LeaderId)
+            {
+                return BadRequest(new
+                {
+                    message = "The team leader cannot remove themselves."
+                });
+            }
+
+            var member = await _context.TeamMembers
+                .FirstOrDefaultAsync(tm =>
+                    tm.TeamId == teamId &&
+                    tm.UserId == userId);
+
+            if (member == null)
+            {
+                return NotFound(new
+                {
+                    message = "This user is not a member of the selected team."
+                });
+            }
+
+            _context.TeamMembers.Remove(member);
+
+            await _context.SaveChangesAsync();
+
+            return Ok(new
+            {
+                message = "Team member removed successfully!",
+                teamId = teamId,
+                removedUserId = userId
             });
         }
     }
