@@ -1,12 +1,12 @@
-
+﻿
 // ==========================================
 // HACKFORGE - COMPLETE FINAL FRONTEND SCRIPT
 // Public Landing + Secure Login + Full Dashboard
 // Fixed: Duplicate SignalR Code and Event Listeners
 // ==========================================
 
-const API_BASE = "https://localhost:7167/api";
-const HUB_URL = "https://localhost:7167/hubs/chat";
+const API_BASE = "http://hackforge-yash.flyasp.net/api";
+const HUB_URL = "http://hackforge-yash.flyasp.net/hubs/chat";
 
 // ==========================================
 // COMMON HELPERS
@@ -323,7 +323,7 @@ function getMatchBadge(score) {
         className = "match-good";
     }
 
-    return `<span class="hf-badge ${className}">${label} · ${percentage}%</span>`;
+    return `<span class="hf-badge ${className}">${label} Â· ${percentage}%</span>`;
 }
 
 function renderSkillChips(skills) {
@@ -342,15 +342,15 @@ function getLeaderboardRankBadge(index) {
     const rank = index + 1;
 
     if (rank === 1) {
-        return `<span class="leaderboard-rank-badge rank-gold">🥇 #1</span>`;
+        return `<span class="leaderboard-rank-badge rank-gold">ðŸ¥‡ #1</span>`;
     }
 
     if (rank === 2) {
-        return `<span class="leaderboard-rank-badge rank-silver">🥈 #2</span>`;
+        return `<span class="leaderboard-rank-badge rank-silver">ðŸ¥ˆ #2</span>`;
     }
 
     if (rank === 3) {
-        return `<span class="leaderboard-rank-badge rank-bronze">🥉 #3</span>`;
+        return `<span class="leaderboard-rank-badge rank-bronze">ðŸ¥‰ #3</span>`;
     }
 
     return `<span class="leaderboard-rank-badge">#${rank}</span>`;
@@ -863,7 +863,7 @@ async function loadTeams() {
 
             return `
                 <div class="feature-card team-card">
-                    <h3>🚀 ${escapeHTML(name)}</h3>
+                    <h3>ðŸš€ ${escapeHTML(name)}</h3>
                     <p>${escapeHTML(description)}</p>
 
                     <p><strong>Team ID:</strong> ${escapeHTML(id)}</p>
@@ -993,6 +993,8 @@ async function joinTeam(teamId) {
     }
 }
 
+
+
 async function loadTeamMembers(teamId) {
     if (!requireLogin()) return;
 
@@ -1023,14 +1025,25 @@ async function loadTeamMembers(teamId) {
             return;
         }
 
+        const leaderId = getValue(result, "leaderId", "LeaderId");
+
+        const teamName = getValue(
+            result,
+            "teamName",
+            "TeamName"
+        ) || "Team";
+
         container.innerHTML = `
             <div class="feature-card">
-                <h3>👥 Team Members</h3>
+                <h3>ðŸ‘¥ Team Members</h3>
+                <p><strong>Team:</strong> ${escapeHTML(teamName)}</p>
 
                 <div class="team-member-list">
                     ${members.map(member => {
             const name = getValue(
                 member,
+                "memberName",
+                "MemberName",
                 "fullName",
                 "FullName",
                 "userName",
@@ -1043,15 +1056,20 @@ async function loadTeamMembers(teamId) {
                 "UserId"
             );
 
+            const role =
+                Number(memberId) === Number(leaderId)
+                    ? "Leader"
+                    : "Member";
+
             return `
                             <div class="team-member-item">
                                 <span class="member-avatar">
                                     ${escapeHTML(getInitials(name))}
                                 </span>
-
                                 <div>
                                     <strong>${escapeHTML(name)}</strong>
-                                    <p>User ID: ${escapeHTML(memberId)}</p>
+                                    <p>User ID: ${escapeHTML(memberId ?? "")}</p>
+                                    <small>${role}</small>
                                 </div>
                             </div>
                         `;
@@ -1061,11 +1079,17 @@ async function loadTeamMembers(teamId) {
         `;
 
     } catch (error) {
+        console.error("Load team members error:", error);
+
         container.innerHTML = `
-            <p>Unable to load members: ${escapeHTML(error.message)}</p>
+            <div class="feature-card">
+                <p>Unable to load members: ${escapeHTML(error.message)}</p>
+            </div>
         `;
     }
 }
+
+
 
 // ==========================================
 // TEAM MATCHING
@@ -1193,6 +1217,7 @@ async function loadTeamRecommendations() {
 // LEADERBOARD
 // ==========================================
 
+
 async function loadLeaderboard() {
     if (!requireLogin()) return;
 
@@ -1206,9 +1231,7 @@ async function loadLeaderboard() {
         const result = await apiRequest(`${API_BASE}/Team`);
 
         const teams = getArray(result, [
-            "teams",
-            "Teams",
-            "data"
+            "teams", "Teams", "data"
         ]);
 
         if (!teams.length) {
@@ -1268,6 +1291,10 @@ async function loadLeaderboard() {
                     </td>
 
                     <td>
+                        <strong>${item.memberCount}</strong>
+                    </td>
+
+                    <td>
                         ${escapeHTML(
                 getValue(team, "hackathonId", "HackathonId")
             )}
@@ -1278,8 +1305,6 @@ async function loadLeaderboard() {
                 getValue(team, "leaderId", "LeaderId")
             )}
                     </td>
-
-                    <td><strong>${item.memberCount}</strong></td>
                 </tr>
             `;
         }).join("");
@@ -1303,6 +1328,7 @@ async function loadLeaderboard() {
         );
     }
 }
+
 
 // ==========================================
 // DASHBOARD
@@ -1788,7 +1814,7 @@ async function loadNotifications() {
         if (!notifications.length) {
             container.innerHTML = `
                 <div class="feature-card">
-                    <h3>🎉 All Caught Up!</h3>
+                    <h3>ðŸŽ‰ All Caught Up!</h3>
                     <p>You don't have any notifications yet.</p>
                 </div>
             `;
@@ -1831,7 +1857,7 @@ async function loadNotifications() {
             return `
                 <div class="feature-card notification-card">
                     <div class="notification-card-header">
-                        <h3>🔔 Notification</h3>
+                        <h3>ðŸ”” Notification</h3>
                         ${getStatusBadge(isRead ? "Read" : "Unread")}
                     </div>
 
@@ -2438,27 +2464,33 @@ async function editAdminHackathon(hackathonId) {
 }
 
 
-async function deleteAdminHackathon(hackathonId) {
-    const confirmed = confirm(
-        `Are you sure you want to delete Hackathon ID ${hackathonId}? This action cannot be undone.`
-    );
+// Admin Hackathon Delete Button
+const hackathonTable = getElement("admin-hackathons-table");
 
-    if (!confirmed) return;
+if (hackathonTable && !hackathonTable.dataset.deleteListenerAttached) {
 
-    try {
-        await apiRequest(
-            `${API_BASE}/Admin/hackathons/${hackathonId}`,
-            "DELETE"
+    hackathonTable.dataset.deleteListenerAttached = "true";
+
+    hackathonTable.addEventListener("click", event => {
+
+        const button = event.target.closest(
+            ".hf-admin-delete-hackathon"
         );
 
-        alert("Hackathon deleted successfully!");
+        if (!button) return;
 
-        await loadAdminPanel();
+        const hackathonId = button.dataset.deleteHackathon;
 
-    } catch (error) {
-        alert("Unable to delete hackathon: " + error.message);
-        console.error("Delete hackathon error:", error);
-    }
+        if (!hackathonId || button.disabled) return;
+
+        button.disabled = true;
+
+        deleteAdminHackathon(hackathonId)
+            .finally(() => {
+                button.disabled = false;
+            });
+
+    });
 }
 
 async function editAdminTeam(teamId) {
@@ -2550,80 +2582,338 @@ async function deleteAdminTeam(teamId) {
 
 
 
+async function createAdminHackathon(event) {
+    event.preventDefault();
+
+    if (!isLoggedIn() || !isAdminUser()) {
+        alert("Only Admin can create a hackathon.");
+        return;
+    }
+
+    const form = getElement("admin-create-hackathon-form");
+    if (!form) return;
+
+    const title = getElement("admin-hackathon-title")?.value.trim();
+    const description = getElement("admin-hackathon-description")?.value.trim();
+    const theme = getElement("admin-hackathon-theme")?.value.trim();
+    const location = getElement("admin-hackathon-location")?.value.trim();
+    const mode = getElement("admin-hackathon-mode")?.value;
+    const status = getElement("admin-hackathon-status")?.value;
+    const startDate = getElement("admin-hackathon-start-date")?.value;
+    const endDate = getElement("admin-hackathon-end-date")?.value;
+    const registrationDeadline = getElement("admin-hackathon-deadline")?.value;
+    const maxTeamSize = Number(
+        getElement("admin-hackathon-max-team-size")?.value
+    );
+
+    if (
+        !title || !description || !theme || !location ||
+        !mode || !status || !startDate || !endDate ||
+        !registrationDeadline || !maxTeamSize
+    ) {
+        showMessage(
+            "admin-hackathon-create-status",
+            "Please complete all hackathon fields.",
+            false
+        );
+        return;
+    }
+
+    if (new Date(startDate) >= new Date(endDate)) {
+        showMessage(
+            "admin-hackathon-create-status",
+            "End date must be after start date.",
+            false
+        );
+        return;
+    }
+
+    if (new Date(registrationDeadline) > new Date(startDate)) {
+        showMessage(
+            "admin-hackathon-create-status",
+            "Registration deadline cannot be after the start date.",
+            false
+        );
+        return;
+    }
+
+    if (maxTeamSize < 1 || maxTeamSize > 100) {
+        showMessage(
+            "admin-hackathon-create-status",
+            "Maximum team size must be between 1 and 100.",
+            false
+        );
+        return;
+    }
+
+    const hackathonData = {
+        title,
+        description,
+        theme,
+        location,
+        mode,
+        status,
+        startDate,
+        endDate,
+        registrationDeadline,
+        maxTeamSize
+    };
+
+    const submitButton = form.querySelector(
+        'button[type="submit"]'
+    );
+
+    if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = "Creating...";
+    }
+
+    try {
+        const result = await apiRequest(
+            `${API_BASE}/Hackathon`,
+            "POST",
+            hackathonData
+        );
+
+        showMessage(
+            "admin-hackathon-create-status",
+            result.message || "Hackathon created successfully!"
+        );
+
+        form.reset();
+
+        await loadAdminPanel();
+        await loadHackathons();
+
+    } catch (error) {
+        showMessage(
+            "admin-hackathon-create-status",
+            error.message || "Unable to create hackathon.",
+            false
+        );
+
+    } finally {
+        if (submitButton) {
+            submitButton.disabled = false;
+            submitButton.textContent = "Create Hackathon";
+        }
+    }
+}
+
+async function deleteAdminHackathon(hackathonId) {
+    if (!isLoggedIn() || !isAdminUser()) {
+        alert("Only Admin can delete a hackathon.");
+        return;
+    }
+
+    const confirmed = confirm(
+        `Are you sure you want to delete hackathon ID ${hackathonId}?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+        await apiRequest(
+            `${API_BASE}/Hackathon/${hackathonId}`,
+            "DELETE"
+        );
+
+        alert("Hackathon deleted successfully!");
+
+        await loadAdminPanel();
+        await loadHackathons();
+
+    } catch (error) {
+        alert("Unable to delete hackathon: " + error.message);
+        console.error("Delete hackathon error:", error);
+    }
+}
+
 function renderAdminHackathons(hackathons) {
     const container = getElement("admin-hackathons-table");
     if (!container) return;
 
-    if (!hackathons.length) {
-        container.innerHTML = "<p>No hackathons found.</p>";
-        return;
-    }
-
     container.innerHTML = `
-        <div class="hf-admin-table-wrap">
-            <table class="hf-admin-table">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Title</th>
-                        <th>Location</th>
-                        <th>Mode</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
+        <div class="admin-create-hackathon">
+            <h3>Create New Hackathon</h3>
 
-                <tbody>
-                    ${hackathons.map(hackathon => `
-                        <tr>
-                            <td>${escapeHTML(
-        getValue(hackathon, "id", "Id")
-    )}</td>
+            <form id="admin-create-hackathon-form">
 
-                            <td>${escapeHTML(
-        getValue(hackathon, "title", "Title") || "Hackathon"
-    )}</td>
+                <div class="form-group">
+                    <label for="admin-hackathon-title">Hackathon Title</label>
+                    <input type="text" id="admin-hackathon-title"
+                        placeholder="Enter hackathon title"
+                        maxlength="150" required>
+                </div>
 
-                            <td>${escapeHTML(
-        getValue(hackathon, "location", "Location") || "N/A"
-    )}</td>
+                <div class="form-group">
+                    <label for="admin-hackathon-description">Description</label>
+                    <textarea id="admin-hackathon-description"
+                        placeholder="Describe the hackathon"
+                        rows="3" required></textarea>
+                </div>
 
-                            <td>${escapeHTML(
-        getValue(hackathon, "mode", "Mode") || "N/A"
-    )}</td>
+                <div class="form-group">
+                    <label for="admin-hackathon-theme">Theme</label>
+                    <input type="text" id="admin-hackathon-theme"
+                        placeholder="e.g. Innovation and Technology" required>
+                </div>
 
-                            <td>${getStatusBadge(
-        getValue(hackathon, "status", "Status") || "Upcoming"
-    )}</td>
+                <div class="form-group">
+                    <label for="admin-hackathon-location">Location</label>
+                    <input type="text" id="admin-hackathon-location"
+                        placeholder="Enter location" required>
+                </div>
 
-                            <td>
-                                <button
-                                    type="button"
-                                    class="hf-admin-edit-hackathon"
-                                    data-hackathon-id="${escapeHTML(
-        getValue(hackathon, "id", "Id")
-    )}">
-                                    Edit
-                                </button>
+                <div class="form-group">
+                    <label for="admin-hackathon-mode">Mode</label>
+                    <select id="admin-hackathon-mode" required>
+                        <option value="">Select Mode</option>
+                        <option value="Online">Online</option>
+                        <option value="Offline">Offline</option>
+                        <option value="Hybrid">Hybrid</option>
+                    </select>
+                </div>
 
-                                <button
-                                    type="button"
-                                    class="hf-admin-delete-hackathon"
-                                    data-hackathon-id="${escapeHTML(
-        getValue(hackathon, "id", "Id")
-    )}">
-                                    Delete
-                                </button>
-                            </td>
-                        </tr>
-                    `).join("")}
-                </tbody>
-            </table>
+                <div class="form-group">
+                    <label for="admin-hackathon-status">Status</label>
+                    <select id="admin-hackathon-status" required>
+                        <option value="Upcoming">Upcoming</option>
+                        <option value="Ongoing">Ongoing</option>
+                        <option value="Completed">Completed</option>
+                        <option value="Cancelled">Cancelled</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="admin-hackathon-start-date">Start Date</label>
+                    <input type="date" id="admin-hackathon-start-date" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="admin-hackathon-end-date">End Date</label>
+                    <input type="date" id="admin-hackathon-end-date" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="admin-hackathon-deadline">Registration Deadline</label>
+                    <input type="date" id="admin-hackathon-deadline" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="admin-hackathon-max-team-size">Maximum Team Size</label>
+                    <input type="number" id="admin-hackathon-max-team-size"
+                        min="1" max="100" value="4" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    Create Hackathon
+                </button>
+
+                <p id="admin-hackathon-create-status" role="status"></p>
+            </form>
         </div>
+
+        <hr>
+
+        <h3>Existing Hackathons</h3>
+
+        ${hackathons.length
+            ? `
+                <div class="hf-admin-table-wrap">
+                    <table class="hf-admin-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Title</th>
+                                <th>Location</th>
+                                <th>Mode</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            ${hackathons.map(hackathon => `
+                                <tr>
+                                    <td>${escapeHTML(
+                                        getValue(hackathon, "id", "Id")
+                                    )}</td>
+
+                                    <td>${escapeHTML(
+                                        getValue(hackathon, "title", "Title") || "Hackathon"
+                                    )}</td>
+
+                                    <td>${escapeHTML(
+                                        getValue(hackathon, "location", "Location") || "N/A"
+                                    )}</td>
+
+                                    <td>${escapeHTML(
+                                        getValue(hackathon, "mode", "Mode") || "N/A"
+                                    )}</td>
+
+                                    <td>${getStatusBadge(
+                                        getValue(hackathon, "status", "Status") || "Upcoming"
+                                    )}</td>
+
+                                    <td>
+    <button
+        type="button"
+        class="btn btn-primary hf-admin-edit-hackathon"
+        data-hackathon-id="${Number(
+            getValue(hackathon, "id", "Id")
+        )}">
+        Edit
+    </button>
+
+    <button
+        type="button"
+        class="btn btn-danger hf-admin-delete-hackathon"
+        data-delete-hackathon="${Number(
+            getValue(hackathon, "id", "Id")
+        )}">
+        Delete
+    </button>
+</td>
+                                </tr>
+                            `).join("")}
+                        </tbody>
+                    </table>
+                </div>
+            `
+            : "<p>No hackathons found yet.</p>"
+        }
     `;
 }
 
+// Admin Hackathon Edit Button
+const editHackathonTable = getElement("admin-hackathons-table");
 
+if (
+    editHackathonTable &&
+    !editHackathonTable.dataset.editListenerAttached
+) {
+    editHackathonTable.dataset.editListenerAttached = "true";
+
+    editHackathonTable.addEventListener("click", event => {
+        const button = event.target.closest(
+            ".hf-admin-edit-hackathon"
+        );
+
+        if (!button) return;
+
+        const hackathonId = button.dataset.hackathonId;
+
+        if (!hackathonId || button.disabled) return;
+
+        button.disabled = true;
+
+        editAdminHackathon(hackathonId)
+            .finally(() => {
+                button.disabled = false;
+            });
+    });
+}
 
 
 
@@ -3467,6 +3757,14 @@ function setupEventListeners() {
         "click",
         loadAdminPanel
     );
+    getElement("admin-hackathons-table")?.addEventListener(
+        "submit",
+        event => {
+            if (event.target.id === "admin-create-hackathon-form") {
+                createAdminHackathon(event);
+            }
+        }
+    );
 
     getElement("find-recommendations")?.addEventListener(
         "click",
@@ -3594,38 +3892,52 @@ function setupEventListeners() {
         }
     );
 
-    // Admin Hackathon Edit Button
-    getElement("admin-hackathons-table")?.addEventListener(
-        "click",
-        event => {
-            const button = event.target.closest(
-                ".hf-admin-edit-hackathon"
-            );
+  // Admin Hackathon Delete Button
+getElement("admin-hackathons-table")?.addEventListener(
+    "click",
+    event => {
+        const button = event.target.closest(
+            ".hf-admin-delete-hackathon"
+        );
 
-            if (!button) return;
+        if (!button) return;
 
-            const hackathonId = button.dataset.hackathonId;
+        const hackathonId = button.dataset.deleteHackathon;
 
-            editAdminHackathon(hackathonId);
+        console.log("Hackathon ID:", hackathonId);
+
+        if (!hackathonId || hackathonId === "undefined") {
+            alert("Hackathon ID not found!");
+            return;
         }
-    );
+
+        deleteAdminHackathon(hackathonId);
+    }
+);
 
 
     // Admin Hackathon Delete Button
-    getElement("admin-hackathons-table")?.addEventListener(
-        "click",
-        event => {
-            const button = event.target.closest(
-                ".hf-admin-delete-hackathon"
-            );
+getElement("admin-hackathons-table")?.addEventListener(
+    "click",
+    event => {
+        const button = event.target.closest(
+            ".hf-admin-delete-hackathon"
+        );
 
-            if (!button) return;
+        if (!button) return;
 
-            const hackathonId = button.dataset.hackathonId;
+        const hackathonId = button.dataset.deleteHackathon;
 
-            deleteAdminHackathon(hackathonId);
-        }
-    );
+        if (!hackathonId || button.disabled) return;
+
+        button.disabled = true;
+
+        deleteAdminHackathon(hackathonId)
+            .finally(() => {
+                button.disabled = false;
+            });
+    }
+);
 
 
     // Admin Team Edit Button

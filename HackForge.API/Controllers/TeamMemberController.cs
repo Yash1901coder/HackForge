@@ -22,7 +22,8 @@ namespace HackForge.API.Controllers
         // POST: api/TeamMember/join
         // Join an existing team
         [HttpPost("join")]
-        public async Task<IActionResult> JoinTeam(JoinTeamRequest request)
+        public async Task<IActionResult> JoinTeam(
+            [FromBody] JoinTeamRequest request)
         {
             var team = await _context.Teams
                 .Include(t => t.Hackathon)
@@ -118,7 +119,7 @@ namespace HackForge.API.Controllers
         }
 
         // GET: api/TeamMember/team/1
-        // Get all members of a team
+        // Get team leader and all team members
         [HttpGet("team/{teamId}")]
         public async Task<IActionResult> GetTeamMembers(int teamId)
         {
@@ -138,13 +139,28 @@ namespace HackForge.API.Controllers
                 .Where(tm => tm.TeamId == teamId)
                 .Select(tm => new
                 {
-                    tm.Id,
-                    tm.UserId,
+                    Id = tm.Id,
+                    UserId = tm.UserId,
                     MemberName = tm.User!.FullName,
                     MemberEmail = tm.User!.Email,
-                    tm.JoinedAt
+                    tm.JoinedAt,
+                    Role = "Member"
                 })
                 .ToListAsync();
+
+            // Add team leader if not already present
+            if (!members.Any(m => m.UserId == team.LeaderId))
+            {
+                members.Insert(0, new
+                {
+                    Id = 0,
+                    UserId = team.LeaderId,
+                    MemberName = team.Leader!.FullName,
+                    MemberEmail = team.Leader.Email,
+                    JoinedAt = DateTime.UtcNow,
+                    Role = "Leader"
+                });
+            }
 
             return Ok(new
             {

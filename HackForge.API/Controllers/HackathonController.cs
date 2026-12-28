@@ -1,6 +1,7 @@
 ﻿
 using HackForge.API.Data;
 using HackForge.API.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -77,7 +78,9 @@ namespace HackForge.API.Controllers
         }
 
         // POST: api/Hackathon
+        // Only Admin can create hackathons
         [HttpPost]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> CreateHackathon(Hackathon hackathon)
         {
             if (hackathon.StartDate >= hackathon.EndDate)
@@ -97,6 +100,58 @@ namespace HackForge.API.Controllers
                 message = "Hackathon created successfully!",
                 hackathonId = hackathon.Id,
                 title = hackathon.Title
+            });
+        }
+
+        // DELETE: api/Hackathon/5
+        // Only Admin can delete hackathons
+        [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> DeleteHackathon(int id)
+        {
+            var hackathon = await _context.Hackathons
+                .FindAsync(id);
+
+            if (hackathon == null)
+            {
+                return NotFound(new
+                {
+                    message = "Hackathon not found."
+                });
+            }
+
+            // Prevent deletion if teams exist
+            bool hasTeams = await _context.Teams
+                .AnyAsync(t => t.HackathonId == id);
+
+            if (hasTeams)
+            {
+                return BadRequest(new
+                {
+                    message = "Cannot delete this hackathon because teams are associated with it."
+                });
+            }
+
+            // Prevent deletion if registrations exist
+            bool hasRegistrations = await _context.HackathonRegistrations
+                .AnyAsync(r => r.HackathonId == id);
+
+            if (hasRegistrations)
+            {
+                return BadRequest(new
+                {
+                    message = "Cannot delete this hackathon because participants are registered."
+                });
+            }
+
+            _context.Hackathons.Remove(hackathon);
+
+            await _context.SaveChangesAsync();
+
+            return Ok(new
+            {
+                message = "Hackathon deleted successfully!",
+                hackathonId = id
             });
         }
 

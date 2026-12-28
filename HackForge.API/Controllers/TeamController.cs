@@ -18,7 +18,6 @@ namespace HackForge.API.Controllers
         }
 
         // GET: api/Team
-        // Get all teams
         [HttpGet]
         public async Task<IActionResult> GetAllTeams()
         {
@@ -40,7 +39,6 @@ namespace HackForge.API.Controllers
         }
 
         // GET: api/Team/5
-        // Get team by ID
         [HttpGet("{id}")]
         public async Task<IActionResult> GetTeamById(int id)
         {
@@ -72,7 +70,6 @@ namespace HackForge.API.Controllers
         }
 
         // POST: api/Team
-        // Create a new team
         [HttpPost]
         public async Task<IActionResult> CreateTeam(Team team)
         {
@@ -102,15 +99,33 @@ namespace HackForge.API.Controllers
             team.Hackathon = null;
             team.Leader = null;
 
+            using var transaction =
+                await _context.Database.BeginTransactionAsync();
+
             _context.Teams.Add(team);
 
             await _context.SaveChangesAsync();
+
+            // Automatically add team leader as a team member
+            var teamMember = new TeamMember
+            {
+                TeamId = team.Id,
+                UserId = team.LeaderId,
+                JoinedAt = DateTime.UtcNow
+            };
+
+            _context.TeamMembers.Add(teamMember);
+
+            await _context.SaveChangesAsync();
+
+            await transaction.CommitAsync();
 
             return Ok(new
             {
                 message = "Team created successfully!",
                 teamId = team.Id,
-                teamName = team.TeamName
+                teamName = team.TeamName,
+                leaderAddedAsMember = true
             });
         }
     }

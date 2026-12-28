@@ -110,14 +110,21 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 // Build Application
+
 var app = builder.Build();
 
-// Swagger
+Console.WriteLine("WEB ROOT PATH: " + app.Environment.WebRootPath);
+
+// Swagger (Development only)
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+
+// Serve frontend files from wwwroot
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 // Middleware
 app.UseCors("HackForgeFrontend");
