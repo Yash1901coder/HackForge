@@ -1,180 +1,138 @@
-\# 🚀 HackForge – Hackathon Management \& Team Matching Platform
+# 🚀 HackForge – Hackathon Management & Team Matching Platform
 
-
-
-HackForge is a web-based hackathon management platform developed using \*\*ASP.NET Core Web API, C#, SQL Server, HTML, CSS, and JavaScript\*\*.
-
-
+HackForge is a web-based hackathon management platform developed using **ASP.NET Core Web API, C#, SQL Server, HTML, CSS, and JavaScript**.
 
 The platform helps users discover hackathons, register for events, create or join teams, manage their profiles, and find potential teammates through skill-based matching.
 
+---
 
-
-\---
-
-
-
-\## 📌 Project Overview
-
-
+## 📌 Project Overview
 
 HackForge aims to simplify hackathon participation by bringing event management, team formation, participant profiles, and collaboration features together in one platform.
 
-
-
 The application provides a modern frontend with a futuristic 3D-inspired interface and a RESTful backend API.
 
+## ✨ Key Features
 
+### 🔐 Authentication
 
-\## ✨ Key Features
+- User registration and login
 
+- Password hashing
 
+- JWT-based authentication
 
-\### 🔐 Authentication
+- Role-based authorization
 
-\- User registration and login
+### 🏆 Hackathon Management
 
-\- Password hashing
+- View available hackathons
 
-\- JWT-based authentication
+- Search hackathons by title
 
-\- Role-based authorization
+- View hackathon details
 
+- Create hackathon records through the API
 
+- Track hackathon registrations
 
-\### 🏆 Hackathon Management
+### 👥 Team Management
 
-\- View available hackathons
+- Create teams
 
-\- Search hackathons by title
+- Join existing teams
 
-\- View hackathon details
+- View teams and team members
 
-\- Create hackathon records through the API
+- Manage team participation
 
-\- Track hackathon registrations
+### 🧠 Skill-Based Team Matching
 
+- Add skills to user profiles
 
+- Select skill proficiency levels
 
-\### 👥 Team Management
+- Find potential teammates
 
-\- Create teams
+- Generate recommendations using a rule-based skill matching system
 
-\- Join existing teams
+### 👤 User Profiles
 
-\- View teams and team members
+- View user profiles
 
-\- Manage team participation
+- Update profile information
 
+- Display user skills
 
+- View team and registration information
 
-\### 🧠 Skill-Based Team Matching
+### 📋 Hackathon Registration
 
-\- Add skills to user profiles
+- Register for hackathons
 
-\- Select skill proficiency levels
+- Prevent duplicate registrations
 
-\- Find potential teammates
+- Cancel registrations
 
-\- Generate recommendations using a rule-based skill matching system
+### 🔔 Notifications
 
+- Create and view notifications
 
+- Mark notifications as read
 
-\### 👤 User Profiles
+- Delete notifications
 
-\- View user profiles
+### 📊 Dashboard & Analytics
 
-\- Update profile information
+- Total users
 
-\- Display user skills
+- Total hackathons
 
-\- View team and registration information
+- Total teams
 
+- Total participants
 
+- Total registrations
 
-\### 📋 Hackathon Registration
+- Team formation rate
 
-\- Register for hackathons
+- Registration activity
 
-\- Prevent duplicate registrations
+- Average team size
 
-\- Cancel registrations
+### 🛡️ Admin Panel
 
+- Admin-only access using role-based authorization
 
+- View platform statistics
 
-\### 🔔 Notifications
+- View registered users
 
-\- Create and view notifications
+- View hackathons
 
-\- Mark notifications as read
+- View teams
 
-\- Delete notifications
+### 🏅 Leaderboard
 
+- Display team rankings
 
+- View team participation statistics
 
-\### 📊 Dashboard \& Analytics
+### 🌌 Modern Frontend
 
-\- Total users
+- Responsive web interface
 
-\- Total hackathons
+- Futuristic hybrid visual design
 
-\- Total teams
+- 3D animated sphere and particles
 
-\- Total participants
+- Login and registration interface
 
-\- Total registrations
+- Interactive dashboard
 
-\- Team formation rate
+---
 
-\- Registration activity
-
-\- Average team size
-
-
-
-\### 🛡️ Admin Panel
-
-\- Admin-only access using role-based authorization
-
-\- View platform statistics
-
-\- View registered users
-
-\- View hackathons
-
-\- View teams
-
-
-
-\### 🏅 Leaderboard
-
-\- Display team rankings
-
-\- View team participation statistics
-
-
-
-\### 🌌 Modern Frontend
-
-\- Responsive web interface
-
-\- Futuristic hybrid visual design
-
-\- 3D animated sphere and particles
-
-\- Login and registration interface
-
-\- Interactive dashboard
-
-
-
-\---
-
-
-
-\## 🛠️ Technologies Used
-
-
+## 🛠️ Technologies Used
 
 | Technology | Purpose |
 
@@ -200,19 +158,12 @@ The application provides a modern frontend with a futuristic 3D-inspired interfa
 
 | Swagger / OpenAPI | API documentation |
 
-| Git \& GitHub | Version control |
+| Git & GitHub | Version control |
 
+---
 
+## 📂 Project Structure
 
-\---
-
-
-
-\## 📂 Project Structure
-
-
-
-```text
 
 HackForge/
 
@@ -262,53 +213,27 @@ HackForge/
 
 &#x20;   └── appsettings.example.json
 
-```
+---
 
+## ⚙️ Installation & Setup
 
-
-\---
-
-
-
-\## ⚙️ Installation \& Setup
-
-
-
-\### Prerequisites
-
-
+### Prerequisites
 
 Install the following software:
 
+- Visual Studio 2022 or a compatible version supporting the .NET 10 SDK
 
+- .NET 10 SDK
 
-\- Visual Studio 2022 or a compatible version supporting the .NET 10 SDK
+- SQL Server LocalDB
 
-\- .NET 10 SDK
+- Git
 
-\- SQL Server LocalDB
+- A modern web browser
 
-\- Git
-
-\- A modern web browser
-
-
-
-\### 1. Clone the Repository
-
-
-
-```bash
+### 1. Clone the Repository
 
 git clone https://github.com/Yash1901coder/HackForge.git
-
-```
-
-
-
-\### 2. Open the Project
-
-
+### 2. Open the Project
 
 Open `HackForge.API.slnx
-
